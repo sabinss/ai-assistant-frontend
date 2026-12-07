@@ -43,6 +43,19 @@ export {
 } from "./api/mockDistributorDashboard"
 export type { UpdateDistributorActionInput } from "./api/mockDistributorDashboard"
 
+export {
+  extractDistributorSummary,
+  mapDistributorCustomers,
+  mapDistributorSummaryCards,
+  mapDistributorSummaryGroupMemberIds,
+  mapDistributorTotalCustomers,
+} from "./mapDistributorSummary"
+export type {
+  DistributorSummaryApi,
+  DistributorSummaryApiCard,
+  DistributorSummaryApiCustomer,
+} from "./mapDistributorSummary"
+
 export { default as CustomerWorkspaceDashboard } from "./components/CustomerWorkspaceDashboard"
 export { default as CustomerDetailView } from "./components/CustomerDetailView"
 export { default as CommunicationWorkspace } from "./components/CommunicationWorkspace"

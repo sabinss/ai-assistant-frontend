@@ -19,14 +19,21 @@ import {
   type DistributorWorkspaceId,
   type InlineActionOp,
 } from "@/features/dashboard/distributor"
+import {
+  extractDistributorSummary,
+  mapDistributorCustomers,
+  mapDistributorSummaryCards,
+  mapDistributorSummaryGroupMemberIds,
+  mapDistributorTotalCustomers,
+} from "@/features/dashboard/distributor/mapDistributorSummary"
 import { fetchOrganizationDashboardData } from "@/features/dashboard/api/dashboardData"
 import { DISTRIBUTOR_DASHBOARD_API_INDUSTRY } from "@/features/dashboard/resolveDashboardKind"
 import useAuth from "@/store/user"
 
 /**
  * Distributor industry dashboard.
- * Calls GET `/organization/dashboard/data?industry=distributor` on mount (console.log for now).
- * UI still uses mocked workspace data until the API response is mapped.
+ * Customer summary cards come from GET `/organization/dashboard/data?industry=distributor`
+ * (`distributorSummary.cards`). List / communication / AI still use mock data for now.
  */
 export default function DistributorDashboard() {
   const { access_token } = useAuth()
@@ -54,39 +61,6 @@ export default function DistributorDashboard() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
 
-  // Real org dashboard API — log response only until mapping is ready.
-  useEffect(() => {
-    if (!access_token) return
-
-    let cancelled = false
-
-    const loadApi = async () => {
-      try {
-        const response = await fetchOrganizationDashboardData(access_token, {
-          industry: DISTRIBUTOR_DASHBOARD_API_INDUSTRY,
-        })
-        if (!cancelled) {
-          console.log(
-            "[DistributorDashboard] /organization/dashboard/data?industry=distributor",
-            response
-          )
-        }
-      } catch (err) {
-        if (!cancelled) {
-          console.error(
-            "[DistributorDashboard] Failed to load /organization/dashboard/data",
-            err
-          )
-        }
-      }
-    }
-
-    loadApi()
-    return () => {
-      cancelled = true
-    }
-  }, [access_token])
-
   useEffect(() => {
     let cancelled = false
 
@@ -94,20 +68,65 @@ export default function DistributorDashboard() {
       setLoading(true)
       setError(null)
       try {
-        const [workspaceData, communication, aiPerformance] = await Promise.all(
-          [
+        const [apiResponse, workspaceData, communication, aiPerformance] =
+          await Promise.all([
+            access_token
+              ? fetchOrganizationDashboardData(access_token, {
+                  industry: DISTRIBUTOR_DASHBOARD_API_INDUSTRY,
+                }).catch((err) => {
+                  console.error(
+                    "[DistributorDashboard] Failed to load /organization/dashboard/data",
+                    err
+                  )
+                  return null
+                })
+              : Promise.resolve(null),
             fetchDistributorDashboardData(access_token),
             fetchDistributorCommunicationData(access_token),
             fetchDistributorAiPerformanceData(access_token),
-          ]
+          ])
+
+        if (cancelled) return
+
+        console.log(
+          "[DistributorDashboard] /organization/dashboard/data?industry=distributor",
+          apiResponse
         )
-        if (!cancelled) {
-          setData(workspaceData)
-          setCommData(communication)
-          setAiData(aiPerformance)
-        }
+
+        const distributorSummary = extractDistributorSummary(apiResponse)
+        const summaryStats = mapDistributorSummaryCards(distributorSummary)
+        const totalFromApi = mapDistributorTotalCustomers(distributorSummary)
+        const apiCustomers = mapDistributorCustomers(distributorSummary)
+        const summaryGroupMemberIds =
+          mapDistributorSummaryGroupMemberIds(distributorSummary)
+
+        setData({
+          ...workspaceData,
+          // Prefer live summary cards + customers from API when present.
+          summaryStats:
+            distributorSummary != null
+              ? summaryStats
+              : workspaceData.summaryStats,
+          totalSystemCustomers:
+            distributorSummary != null && totalFromApi > 0
+              ? totalFromApi
+              : workspaceData.totalSystemCustomers,
+          customers:
+            apiCustomers.length > 0 ? apiCustomers : workspaceData.customers,
+          summaryGroupMemberIds:
+            Object.keys(summaryGroupMemberIds).length > 0
+              ? summaryGroupMemberIds
+              : undefined,
+          actions: apiCustomers.length > 0 ? [] : workspaceData.actions,
+          listNote:
+            apiCustomers.length > 0
+              ? "Customer list and summary cards from live distributor dashboard data."
+              : workspaceData.listNote,
+        })
+        setCommData(communication)
+        setAiData(aiPerformance)
       } catch (err) {
-        console.error("[DistributorDashboard] Failed to load mock data", err)
+        console.error("[DistributorDashboard] Failed to load dashboard", err)
         if (!cancelled) setError("Failed to load distributor dashboard")
       } finally {
         if (!cancelled) setLoading(false)
@@ -198,7 +217,23 @@ export default function DistributorDashboard() {
           },
           access_token
         )
-        setData(updated)
+        // Keep API-driven summary + customers; only refresh mock actions if used.
+        setData((prev) =>
+          prev
+            ? {
+                ...updated,
+                summaryStats: prev.summaryStats,
+                totalSystemCustomers: prev.totalSystemCustomers,
+                customers: prev.customers,
+                summaryGroupMemberIds: prev.summaryGroupMemberIds,
+                listNote: prev.listNote,
+                actions:
+                  prev.customers !== updated.customers
+                    ? prev.actions
+                    : updated.actions,
+              }
+            : updated
+        )
 
         if (selectedCustomerId) {
           await refreshCustomerDetail(selectedCustomerId)
