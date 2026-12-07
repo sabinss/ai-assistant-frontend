@@ -1,8 +1,6 @@
 import type { DistributorAction, DistributorCustomer } from "../types"
-import {
-  isOpenAction,
-  resolveCustomerPriority,
-} from "../data/sampleCustomerWorkspace"
+import { isOpenAction } from "../data/sampleCustomerWorkspace"
+import { resolveCustomerPriority } from "../utils/customerFilters"
 import {
   SCORE_TONE_CLASS,
   formatCurrency,
@@ -50,9 +48,13 @@ export default function CustomerRow({
       : customer.status === "Active"
         ? "success"
         : "warning"
+  const hasWhy = Boolean(customer.whyAttention?.trim())
+  const hasAttentionReason = Boolean(customer.attentionReason?.trim())
+  const showGrowth =
+    customer.yearGrowthPct != null && Number.isFinite(customer.yearGrowthPct)
 
   return (
-    <article className="grid grid-cols-1 gap-4 border-b border-slate-100 px-4 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.35fr)_minmax(0,1.3fr)_minmax(0,0.65fr)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:px-5">
+    <article className="grid grid-cols-1 gap-4 border-b border-slate-100 px-4 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,0.9fr)] lg:items-start lg:gap-4 lg:px-5">
       <div className="min-w-0">
         <button
           type="button"
@@ -62,7 +64,9 @@ export default function CustomerRow({
           {customer.companyName}
         </button>
         <p className="mt-0.5 text-sm text-slate-500">
-          {customer.customerType} · {customer.primaryContact}
+          {[customer.customerType, customer.primaryContact]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {openActions.length > 0 ? (
@@ -72,7 +76,9 @@ export default function CustomerRow({
             />
           ) : null}
           <CustomerPill label={customer.status} tone={statusTone} />
-          <CustomerPill label={customer.attentionReason} />
+          {hasAttentionReason ? (
+            <CustomerPill label={customer.attentionReason} />
+          ) : null}
         </div>
         <div className="mt-2 flex flex-wrap gap-3 text-xs font-medium">
           <span className={SCORE_TONE_CLASS[scoreTone(customer.churnScore, true)]}>
@@ -92,23 +98,40 @@ export default function CustomerRow({
       </div>
 
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          Why this customer needs attention
+        {hasWhy ? (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Why this customer needs attention
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-700">
+              {customer.whyAttention}
+            </p>
+          </>
+        ) : (
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Purchase activity
+          </p>
+        )}
+        <p className={`${hasWhy ? "mt-2" : "mt-1"} text-sm text-slate-700`}>
+          Last order {customer.daysSinceOrder} days ago
         </p>
-        <p className="mt-1 text-sm leading-relaxed text-slate-700">
-          {customer.whyAttention}
-        </p>
-        <p className="mt-2 text-xs text-slate-500">
-          Last order {customer.daysSinceOrder} days ago · 12-month revenue{" "}
-          {formatCurrency(customer.yearRevenue)}{" "}
-          <span
-            className={
-              customer.yearGrowthPct >= 0 ? "text-emerald-700" : "text-rose-700"
-            }
-          >
-            ({customer.yearGrowthPct > 0 ? "+" : ""}
-            {customer.yearGrowthPct}%)
-          </span>
+        <p className="mt-1 text-sm text-slate-500">
+          12-month revenue {formatCurrency(customer.yearRevenue)}
+          {showGrowth ? (
+            <>
+              {" "}
+              <span
+                className={
+                  (customer.yearGrowthPct ?? 0) >= 0
+                    ? "text-emerald-700"
+                    : "text-rose-700"
+                }
+              >
+                ({(customer.yearGrowthPct ?? 0) > 0 ? "+" : ""}
+                {customer.yearGrowthPct}%)
+              </span>
+            </>
+          ) : null}
         </p>
       </div>
 
@@ -128,15 +151,15 @@ export default function CustomerRow({
                 tone={next.due === "Overdue" ? "danger" : "warning"}
               />
             </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {openActions.length} open · {actions.length} total
+            </p>
           </>
         ) : (
-          <p className="mt-1 text-sm font-medium text-emerald-700">
+          <p className="mt-1 text-sm font-medium text-slate-500">
             No open actions
           </p>
         )}
-        <p className="mt-2 text-xs text-slate-500">
-          {openActions.length} open · {actions.length} total
-        </p>
       </div>
 
       <div className="min-w-0">
@@ -154,11 +177,13 @@ export default function CustomerRow({
       </div>
 
       <div className="min-w-0">
-        <CustomerInlineActions
-          action={next ?? null}
-          busy={Boolean(next && busyActionId === next.id)}
-          onAction={onInlineAction}
-        />
+        {next ? (
+          <CustomerInlineActions
+            action={next}
+            busy={Boolean(busyActionId === next.id)}
+            onAction={onInlineAction}
+          />
+        ) : null}
       </div>
     </article>
   )

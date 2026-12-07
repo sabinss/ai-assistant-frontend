@@ -71,7 +71,8 @@ export type DistributorCustomer = {
   status: DistributorCustomerStatus
   lifetimeRevenue: number
   yearRevenue: number
-  yearGrowthPct: number
+  /** When null/undefined, growth % is hidden in the UI. */
+  yearGrowthPct?: number | null
   daysSinceOrder: number
   usualCycleDays: number
   churnScore: number
@@ -83,6 +84,12 @@ export type DistributorCustomer = {
   primaryContact: string
   attentionReason: string
   recentActivity: string[]
+  /** Optional profile fields from API `distributorSummary.customers`. */
+  contactRole?: string
+  email?: string
+  phone?: string
+  customerSince?: string
+  tenantId?: string
 }
 
 export type DistributorCustomerWorkspaceData = {
@@ -97,6 +104,13 @@ export type DistributorCustomerWorkspaceData = {
   priorityFilters: DistributorPriorityFilter[]
   customers: DistributorCustomer[]
   actions: DistributorAction[]
+  /**
+   * company_id lists from `distributorSummary.groups` for summary-card filtering.
+   * When present, card clicks filter by membership instead of local heuristics.
+   */
+  summaryGroupMemberIds?: Partial<
+    Record<DistributorSummaryGroupId, string[]>
+  >
 }
 
 /** Tabs on the customer detail page. */

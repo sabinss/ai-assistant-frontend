@@ -4,6 +4,9 @@ import type {
   DistributorCustomerWorkspaceData,
   DistributorPriorityId,
 } from "../types"
+import { resolveCustomerPriority } from "../utils/customerFilters"
+
+export { resolveCustomerPriority }
 
 /**
  * Synthetic demo customers — not real CRM accounts.
@@ -298,22 +301,6 @@ const actions: DistributorAction[] = [
 
 export function isOpenAction(status: DistributorAction["status"]): boolean {
   return status === "Pending" || status === "Approval" || status === "Snoozed"
-}
-
-export function resolveCustomerPriority(
-  customer: DistributorCustomer
-): DistributorPriorityId {
-  if (customer.churnScore >= 75 || customer.opportunityScore >= 85) {
-    return "very_high"
-  }
-  if (
-    customer.churnScore >= 65 ||
-    customer.opportunityScore >= 60 ||
-    customer.status === "Dormant"
-  ) {
-    return "high"
-  }
-  return "normal"
 }
 
 function buildSummaryAndFilters(

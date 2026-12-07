@@ -1,53 +1,29 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import {
-  isOpenAction,
-  resolveCustomerPriority,
-} from "../data/sampleCustomerWorkspace"
+import { isOpenAction } from "../data/sampleCustomerWorkspace"
 import type {
-  DistributorCustomer,
   DistributorCustomerStatus,
   DistributorCustomerWorkspaceData,
   DistributorPriorityId,
   DistributorSummaryGroupId,
 } from "../types"
+import {
+  matchesCustomerSearch,
+  matchesSummaryGroup,
+  resolveCustomerPriority,
+} from "../utils/customerFilters"
 import type { InlineActionOp } from "./CustomerInlineActions"
 import CustomerList from "./CustomerList"
 import CustomerPriorityTabs from "./CustomerPriorityTabs"
 import CustomerSummaryKpis from "./CustomerSummaryKpis"
 import CustomerWorkspaceHeader from "./CustomerWorkspaceHeader"
 
-const TEAM_ASSIGNEES = new Set(["Sales rep", "Sales manager"])
-
 type CustomerWorkspaceDashboardProps = {
   data: DistributorCustomerWorkspaceData
   busyActionId?: string | null
   onInlineAction?: (actionId: string, op: InlineActionOp) => void
   onOpenDetails?: (customerId: string) => void
-}
-
-function matchesGroup(
-  customer: DistributorCustomer,
-  groupId: DistributorSummaryGroupId,
-  hasOpen: boolean,
-  priority: DistributorPriorityId
-): boolean {
-  switch (groupId) {
-    case "very":
-      return hasOpen && priority === "very_high"
-    case "risk":
-      return customer.churnScore >= 65
-    case "opp":
-      return customer.opportunityScore >= 70
-    case "dormant":
-      return customer.status === "Dormant"
-    case "aiassigned":
-      return customer.assignedTo === "AI agent"
-    case "all":
-    default:
-      return true
-  }
 }
 
 export default function CustomerWorkspaceDashboard({
@@ -65,6 +41,11 @@ export default function CustomerWorkspaceDashboard({
     "All" | DistributorCustomerStatus
   >("All")
   const [teamOnly, setTeamOnly] = useState(false)
+
+  const veryHighIds = useMemo(() => {
+    const ids = data.summaryGroupMemberIds?.very
+    return ids && ids.length > 0 ? new Set(ids) : null
+  }, [data.summaryGroupMemberIds])
 
   const actionsByCustomer = useMemo(() => {
     const map = new Map<string, typeof data.actions>()
@@ -84,58 +65,83 @@ export default function CustomerWorkspaceDashboard({
     return ids
   }, [data.actions])
 
-  const visibleCustomers = useMemo(() => {
-    const q = search.trim().toLowerCase()
+  /** Customers after summary-card / status / team / search — before priority chips. */
+  const baseFilteredCustomers = useMemo(() => {
+    return data.customers.filter((customer) => {
+      const priority = resolveCustomerPriority(customer, veryHighIds)
 
-    return data.customers
-      .filter((customer) => {
-        const hasOpen = openCustomerIds.has(customer.id)
-        const priority = resolveCustomerPriority(customer)
-
-        if (!matchesGroup(customer, activeGroupId, hasOpen, priority)) {
-          return false
-        }
-        if (activePriorityId && !(hasOpen && priority === activePriorityId)) {
-          return false
-        }
-        if (statusFilter !== "All" && customer.status !== statusFilter) {
-          return false
-        }
-        if (teamOnly && !TEAM_ASSIGNEES.has(customer.assignedTo)) {
-          return false
-        }
-        if (q) {
-          const haystack =
-            `${customer.companyName} ${customer.primaryContact} ${customer.customerType}`.toLowerCase()
-          if (!haystack.includes(q)) return false
-        }
-        return true
-      })
-      .sort((a, b) => {
-        const openDelta =
-          Number(openCustomerIds.has(b.id)) - Number(openCustomerIds.has(a.id))
-        if (openDelta) return openDelta
-        const order: DistributorPriorityId[] = ["very_high", "high", "normal"]
-        const pa = resolveCustomerPriority(a)
-        const pb = resolveCustomerPriority(b)
-        const priorityDelta = order.indexOf(pa) - order.indexOf(pb)
-        if (priorityDelta) return priorityDelta
-        return (
-          Math.max(b.churnScore, b.opportunityScore) -
-          Math.max(a.churnScore, a.opportunityScore)
+      if (
+        !matchesSummaryGroup(
+          customer,
+          activeGroupId,
+          priority,
+          data.summaryGroupMemberIds
         )
-      })
+      ) {
+        return false
+      }
+      if (statusFilter !== "All" && customer.status !== statusFilter) {
+        return false
+      }
+      // Same as Dental industry dashboard: only rows assigned specifically to "Team".
+      if (
+        teamOnly &&
+        customer.assignedTo.trim().toLowerCase() !== "team"
+      ) {
+        return false
+      }
+      if (!matchesCustomerSearch(customer, search)) {
+        return false
+      }
+      return true
+    })
   }, [
     data.customers,
-    openCustomerIds,
+    data.summaryGroupMemberIds,
     activeGroupId,
-    activePriorityId,
     statusFilter,
     teamOnly,
     search,
+    veryHighIds,
   ])
 
-  const footerLabel = `Showing ${visibleCustomers.length} of ${data.customers.length} detailed demo customers · ${openCustomerIds.size} customers with open actions · ${data.totalSystemCustomers.toLocaleString("en-US")} total system customers`
+  const priorityFilters = useMemo(() => {
+    const counts = { very_high: 0, high: 0, normal: 0 }
+    for (const customer of baseFilteredCustomers) {
+      counts[resolveCustomerPriority(customer, veryHighIds)]++
+    }
+    return [
+      { id: "very_high" as const, label: "Very High", count: counts.very_high },
+      { id: "high" as const, label: "High", count: counts.high },
+      { id: "normal" as const, label: "Normal", count: counts.normal },
+    ]
+  }, [baseFilteredCustomers, veryHighIds])
+
+  const visibleCustomers = useMemo(() => {
+    const filtered = activePriorityId
+      ? baseFilteredCustomers.filter(
+          (customer) =>
+            resolveCustomerPriority(customer, veryHighIds) === activePriorityId
+        )
+      : baseFilteredCustomers
+
+    return [...filtered].sort((a, b) => {
+      const openDelta =
+        Number(openCustomerIds.has(b.id)) - Number(openCustomerIds.has(a.id))
+      if (openDelta) return openDelta
+      const order: DistributorPriorityId[] = ["very_high", "high", "normal"]
+      const pa = resolveCustomerPriority(a, veryHighIds)
+      const pb = resolveCustomerPriority(b, veryHighIds)
+      const priorityDelta = order.indexOf(pa) - order.indexOf(pb)
+      if (priorityDelta) return priorityDelta
+      return (
+        Math.max(b.churnScore, b.opportunityScore) -
+        Math.max(a.churnScore, a.opportunityScore)
+      )
+    })
+  }, [baseFilteredCustomers, activePriorityId, openCustomerIds, veryHighIds])
+
+  const footerLabel = `Showing ${visibleCustomers.length} of ${data.customers.length} customers · ${data.totalSystemCustomers.toLocaleString("en-US")} total system customers`
 
   const handleGroupChange = (groupId: DistributorSummaryGroupId) => {
     setActiveGroupId(groupId)
@@ -162,7 +168,7 @@ export default function CustomerWorkspaceDashboard({
       <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-5">
           <CustomerPriorityTabs
-            filters={data.priorityFilters}
+            filters={priorityFilters}
             activeFilterId={activePriorityId}
             onChange={setActivePriorityId}
           />
@@ -199,7 +205,7 @@ export default function CustomerWorkspaceDashboard({
               onChange={(e) => setTeamOnly(e.target.checked)}
               className="accent-blue-700"
             />
-            Show team-assigned only
+            Show Team-Assigned Only
           </label>
         </div>
 
@@ -213,10 +219,9 @@ export default function CustomerWorkspaceDashboard({
         />
       </section>
 
-      <p className="mt-4 text-xs text-slate-500">
-        {data.listNote} Sample figures are illustrative — replace the mock API
-        with a live endpoint when ready.
-      </p>
+      {data.listNote ? (
+        <p className="mt-4 text-xs text-slate-500">{data.listNote}</p>
+      ) : null}
     </div>
   )
 }
