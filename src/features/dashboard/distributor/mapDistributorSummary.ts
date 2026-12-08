@@ -233,7 +233,7 @@ function mapCustomerStatus(
   if (raw === "at risk" || raw === "at_risk" || raw === "atrisk") {
     return "At risk"
   }
-  if (raw === "dormant") return "Dormant"
+  if (raw === "dormant" || raw === "inactive") return "Dormant"
   return "Active"
 }
 

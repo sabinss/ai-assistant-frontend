@@ -29,6 +29,14 @@ export {
   resolveCustomerPriority,
   rebuildWorkspaceDerived,
 } from "./data/sampleCustomerWorkspace"
+export {
+  isBackendChurnRisk,
+  isBackendDormant,
+  isBackendSalesOpportunity,
+  isBackendVeryHigh,
+  matchesCustomerSearch,
+  matchesSummaryGroup,
+} from "./utils/customerFilters"
 export { sampleCustomerDetailsById } from "./data/sampleCustomerDetails"
 export { sampleCommunicationData } from "./data/sampleCommunication"
 export { sampleAiPerformanceData } from "./data/sampleAiPerformance"
