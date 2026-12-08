@@ -9,7 +9,6 @@ import {
   DistributorWorkspaceSwitch,
   fetchDistributorAiPerformanceData,
   // fetchDistributorCommunicationData,
-  fetchDistributorCustomerDetail,
   fetchDistributorDashboardData,
   updateDistributorAction,
   type DistributorAiPerformanceData,
@@ -21,6 +20,7 @@ import {
 } from "@/features/dashboard/distributor"
 import {
   extractDistributorSummary,
+  mapDistributorCustomerDetailFromApi,
   mapDistributorCustomers,
   mapDistributorSummaryCards,
   mapDistributorSummaryGroupMemberIds,
@@ -61,7 +61,6 @@ export default function DistributorDashboard() {
   )
   const [customerDetail, setCustomerDetail] =
     useState<DistributorCustomerDetail | null>(null)
-  const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
   const [openingCustomerId, setOpeningCustomerId] = useState<string | null>(
     null
@@ -145,53 +144,20 @@ export default function DistributorDashboard() {
     }
   }, [access_token])
 
-  useEffect(() => {
-    if (!selectedCustomerId) {
-      setCustomerDetail(null)
-      setDetailError(null)
-      setDetailLoading(false)
-      return
-    }
-
-    let cancelled = false
-
-    const loadDetail = async () => {
-      setDetailLoading(true)
-      setDetailError(null)
-      try {
-        const detail = await fetchDistributorCustomerDetail(
-          selectedCustomerId,
-          access_token
-        )
-        if (!cancelled) setCustomerDetail(detail)
-      } catch (err) {
-        console.error(
-          "[DistributorDashboard] Failed to load customer detail",
-          err
-        )
-        if (!cancelled) {
-          setCustomerDetail(null)
-          setDetailError("Failed to load customer details")
-        }
-      } finally {
-        if (!cancelled) setDetailLoading(false)
-      }
-    }
-
-    loadDetail()
-    return () => {
-      cancelled = true
-    }
-  }, [selectedCustomerId, access_token])
-
   const refreshCustomerDetail = useCallback(
     async (customerId: string) => {
+      if (!access_token) return
       try {
-        const detail = await fetchDistributorCustomerDetail(
-          customerId,
-          access_token
+        const response = await fetchDistributorDashboardCustomerByCompanyId(
+          access_token,
+          customerId
         )
-        setCustomerDetail(detail)
+        console.log(
+          "[DistributorDashboard] refresh /organization/dashboard/data/distributor",
+          { company_id: customerId, response }
+        )
+        const detail = mapDistributorCustomerDetailFromApi(response)
+        if (detail) setCustomerDetail(detail)
       } catch (err) {
         console.error(
           "[DistributorDashboard] Failed to refresh customer detail",
@@ -256,12 +222,13 @@ export default function DistributorDashboard() {
   const handleOpenDetails = useCallback(
     async (customerId: string) => {
       if (!access_token) {
-        setSelectedCustomerId(customerId)
+        setDetailError("Sign-in is required to load customer details.")
         return
       }
 
       setOpeningCustomerId(customerId)
       setDetailError(null)
+      setCustomerDetail(null)
 
       try {
         // company_id on list rows is stored as customer.id from the API mapper.
@@ -273,7 +240,14 @@ export default function DistributorDashboard() {
           "[DistributorDashboard] /organization/dashboard/data/distributor",
           { company_id: customerId, response }
         )
-        // Navigate to customer detail after API responds (UI still uses mock detail for now).
+
+        const detail = mapDistributorCustomerDetailFromApi(response)
+        if (!detail) {
+          setDetailError("Customer details are unavailable.")
+          return
+        }
+
+        setCustomerDetail(detail)
         setSelectedCustomerId(customerId)
       } catch (err) {
         console.error(
@@ -329,24 +303,7 @@ export default function DistributorDashboard() {
   ]
 
   if (selectedCustomerId) {
-    if (detailLoading && !customerDetail) {
-      return (
-        <div className="min-h-full bg-slate-50">
-          <div className="px-4 pt-4 sm:px-6">
-            <DistributorWorkspaceSwitch
-              tabs={workspaceTabs}
-              activeId={workspace}
-              onChange={handleWorkspaceChange}
-            />
-          </div>
-          <div className="flex min-h-[40vh] w-full items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-700" />
-          </div>
-        </div>
-      )
-    }
-
-    if (detailError || !customerDetail) {
+    if (!customerDetail) {
       return (
         <div className="min-h-full bg-slate-50 px-4 py-4 sm:px-6">
           <DistributorWorkspaceSwitch

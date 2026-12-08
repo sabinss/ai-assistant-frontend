@@ -45,6 +45,7 @@ export type { UpdateDistributorActionInput } from "./api/mockDistributorDashboar
 
 export {
   extractDistributorSummary,
+  mapDistributorCustomerDetailFromApi,
   mapDistributorCustomers,
   mapDistributorSummaryCards,
   mapDistributorSummaryGroupMemberIds,

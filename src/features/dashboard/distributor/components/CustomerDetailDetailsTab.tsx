@@ -12,6 +12,7 @@ type CustomerDetailDetailsTabProps = {
 }
 
 function Field({ label, value }: { label: string; value: string }) {
+  if (!value.trim()) return null
   return (
     <div className="min-w-0">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -59,11 +60,7 @@ function ScoreRing({
 }) {
   const tone = scoreTone(value, inverted)
   const stroke =
-    tone === "good"
-      ? "#047857"
-      : tone === "bad"
-        ? "#be123c"
-        : "#b45309"
+    tone === "good" ? "#047857" : tone === "bad" ? "#be123c" : "#b45309"
   const dash = (value / 100) * 251.3
 
   return (
@@ -109,26 +106,42 @@ export default function CustomerDetailDetailsTab({
   onOpenConversation,
 }: CustomerDetailDetailsTabProps) {
   const { customer } = detail
+  const showAttention =
+    Boolean(detail.attentionLabel?.trim()) ||
+    Boolean(customer.recommendedNext?.trim())
+  const showGrowth =
+    customer.yearGrowthPct != null && Number.isFinite(customer.yearGrowthPct)
+  const showUsualCycle = customer.usualCycleDays > 0
+  const showInsight =
+    Boolean(customer.whyAttention?.trim()) ||
+    Boolean(customer.recommendedNext?.trim())
+  const showActivity = customer.recentActivity.length > 0
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-amber-800">
-            {detail.attentionLabel}
-          </p>
-          <p className="mt-1 text-sm text-slate-700">
-            {customer.recommendedNext}
-          </p>
+      {showAttention ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            {detail.attentionLabel?.trim() ? (
+              <p className="text-sm font-semibold text-amber-800">
+                {detail.attentionLabel}
+              </p>
+            ) : null}
+            {customer.recommendedNext?.trim() ? (
+              <p className="mt-1 text-sm text-slate-700">
+                {customer.recommendedNext}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onOpenConversation}
+            className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+          >
+            View conversation
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onOpenConversation}
-          className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-        >
-          View conversation
-        </button>
-      </div>
+      ) : null}
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-semibold text-slate-900">
@@ -142,8 +155,8 @@ export default function CustomerDetailDetailsTab({
           />
           <Field label="Primary contact" value={customer.primaryContact} />
           <Field label="Contact role" value={detail.contactRole} />
-          <Field label="Email (demo)" value={detail.email} />
-          <Field label="Phone (demo)" value={detail.phone} />
+          <Field label="Email" value={detail.email} />
+          <Field label="Phone" value={detail.phone} />
           <Field label="Customer since" value={detail.customerSince} />
           <Field label="Assigned to" value={customer.assignedTo} />
           <Field label="Customer status" value={customer.status} />
@@ -162,15 +175,27 @@ export default function CustomerDetailDetailsTab({
         <MetricCard
           label="Last 12 months revenue"
           value={formatCompactCurrency(customer.yearRevenue)}
-          sub={`${customer.yearGrowthPct > 0 ? "+" : ""}${customer.yearGrowthPct}%`}
+          sub={
+            showGrowth
+              ? `${(customer.yearGrowthPct ?? 0) > 0 ? "+" : ""}${customer.yearGrowthPct}%`
+              : undefined
+          }
           toneClass={
-            customer.yearGrowthPct >= 0 ? "text-emerald-700" : "text-rose-700"
+            showGrowth
+              ? (customer.yearGrowthPct ?? 0) >= 0
+                ? "text-emerald-700"
+                : "text-rose-700"
+              : undefined
           }
         />
         <MetricCard
           label="Last purchase"
           value={`${customer.daysSinceOrder} days`}
-          sub={`Usual cycle: ${customer.usualCycleDays} days`}
+          sub={
+            showUsualCycle
+              ? `Usual cycle: ${customer.usualCycleDays} days`
+              : undefined
+          }
         />
         <MetricCard
           label="Outstanding balance"
@@ -178,42 +203,48 @@ export default function CustomerDetailDetailsTab({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-base font-semibold text-slate-900">
-            Customer scores
-          </h2>
-          <div className="mt-4 flex flex-wrap justify-around gap-4">
-            <ScoreRing value={customer.churnScore} label="Churn" inverted />
-            <ScoreRing value={customer.opportunityScore} label="Opportunity" />
-            <ScoreRing value={customer.sentimentScore} label="Sentiment" />
-          </div>
-        </section>
+      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h2 className="text-base font-semibold text-slate-900">
+          Customer scores
+        </h2>
+        <div className="mt-4 flex flex-wrap justify-around gap-4">
+          <ScoreRing value={customer.churnScore} label="Churn" inverted />
+          <ScoreRing value={customer.opportunityScore} label="Opportunity" />
+          <ScoreRing value={customer.sentimentScore} label="Sentiment" />
+        </div>
+      </section>
 
+      {showInsight ? (
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-base font-semibold text-slate-900">
             AI insight and next best action
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-700">
-            {customer.whyAttention}
-          </p>
-          <p className="mt-3 text-sm text-slate-800">
-            <span className="font-semibold">Recommended:</span>{" "}
-            {customer.recommendedNext}
-          </p>
+          {customer.whyAttention?.trim() ? (
+            <p className="mt-3 text-sm leading-relaxed text-slate-700">
+              {customer.whyAttention}
+            </p>
+          ) : null}
+          {customer.recommendedNext?.trim() ? (
+            <p className="mt-3 text-sm text-slate-800">
+              <span className="font-semibold">Recommended:</span>{" "}
+              {customer.recommendedNext}
+            </p>
+          ) : null}
         </section>
-      </div>
+      ) : null}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="text-base font-semibold text-slate-900">
-          Recent activity
-        </h2>
-        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-700">
-          {customer.recentActivity.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ol>
-      </section>
+      {showActivity ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 className="text-base font-semibold text-slate-900">
+            Recent activity
+          </h2>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+            {customer.recentActivity.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
     </div>
   )
 }
