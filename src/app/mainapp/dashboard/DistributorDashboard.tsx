@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useState } from "react"
 import {
   AiAgentPerformance,
-  CommunicationWorkspace,
+  // CommunicationWorkspace,
   CustomerDetailView,
   CustomerWorkspaceDashboard,
   DistributorWorkspaceSwitch,
   fetchDistributorAiPerformanceData,
-  fetchDistributorCommunicationData,
+  // fetchDistributorCommunicationData,
   fetchDistributorCustomerDetail,
   fetchDistributorDashboardData,
   updateDistributorAction,
   type DistributorAiPerformanceData,
-  type DistributorCommunicationData,
+  // type DistributorCommunicationData,
   type DistributorCustomerDetail,
   type DistributorCustomerWorkspaceData,
   type DistributorWorkspaceId,
@@ -26,7 +26,10 @@ import {
   mapDistributorSummaryGroupMemberIds,
   mapDistributorTotalCustomers,
 } from "@/features/dashboard/distributor/mapDistributorSummary"
-import { fetchOrganizationDashboardData } from "@/features/dashboard/api/dashboardData"
+import {
+  fetchDistributorDashboardCustomerByCompanyId,
+  fetchOrganizationDashboardData,
+} from "@/features/dashboard/api/dashboardData"
 import { DISTRIBUTOR_DASHBOARD_API_INDUSTRY } from "@/features/dashboard/resolveDashboardKind"
 import useAuth from "@/store/user"
 
@@ -43,8 +46,8 @@ export default function DistributorDashboard() {
   const [data, setData] = useState<DistributorCustomerWorkspaceData | null>(
     null
   )
-  const [commData, setCommData] =
-    useState<DistributorCommunicationData | null>(null)
+  // const [commData, setCommData] =
+  //   useState<DistributorCommunicationData | null>(null)
   const [aiData, setAiData] = useState<DistributorAiPerformanceData | null>(
     null
   )
@@ -60,6 +63,9 @@ export default function DistributorDashboard() {
     useState<DistributorCustomerDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
+  const [openingCustomerId, setOpeningCustomerId] = useState<string | null>(
+    null
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -68,8 +74,7 @@ export default function DistributorDashboard() {
       setLoading(true)
       setError(null)
       try {
-        const [apiResponse, workspaceData, communication, aiPerformance] =
-          await Promise.all([
+        const [apiResponse, workspaceData, aiPerformance] = await Promise.all([
             access_token
               ? fetchOrganizationDashboardData(access_token, {
                   industry: DISTRIBUTOR_DASHBOARD_API_INDUSTRY,
@@ -82,7 +87,7 @@ export default function DistributorDashboard() {
                 })
               : Promise.resolve(null),
             fetchDistributorDashboardData(access_token),
-            fetchDistributorCommunicationData(access_token),
+            // fetchDistributorCommunicationData(access_token),
             fetchDistributorAiPerformanceData(access_token),
           ])
 
@@ -102,6 +107,7 @@ export default function DistributorDashboard() {
 
         setData({
           ...workspaceData,
+          title: "Customer Dashboard",
           // Prefer live summary cards + customers from API when present.
           summaryStats:
             distributorSummary != null
@@ -123,7 +129,7 @@ export default function DistributorDashboard() {
               ? "Customer list and summary cards from live distributor dashboard data."
               : workspaceData.listNote,
         })
-        setCommData(communication)
+        // setCommData(communication)
         setAiData(aiPerformance)
       } catch (err) {
         console.error("[DistributorDashboard] Failed to load dashboard", err)
@@ -247,14 +253,46 @@ export default function DistributorDashboard() {
     [access_token, selectedCustomerId, refreshCustomerDetail]
   )
 
-  const handleOpenDetails = (customerId: string) => {
-    setSelectedCustomerId(customerId)
-  }
+  const handleOpenDetails = useCallback(
+    async (customerId: string) => {
+      if (!access_token) {
+        setSelectedCustomerId(customerId)
+        return
+      }
+
+      setOpeningCustomerId(customerId)
+      setDetailError(null)
+
+      try {
+        // company_id on list rows is stored as customer.id from the API mapper.
+        const response = await fetchDistributorDashboardCustomerByCompanyId(
+          access_token,
+          customerId
+        )
+        console.log(
+          "[DistributorDashboard] /organization/dashboard/data/distributor",
+          { company_id: customerId, response }
+        )
+        // Navigate to customer detail after API responds (UI still uses mock detail for now).
+        setSelectedCustomerId(customerId)
+      } catch (err) {
+        console.error(
+          "[DistributorDashboard] Failed to load /organization/dashboard/data/distributor",
+          err
+        )
+        setDetailError("Failed to load customer details")
+      } finally {
+        setOpeningCustomerId(null)
+      }
+    },
+    [access_token]
+  )
 
   const handleBackToWorkspace = () => {
     setSelectedCustomerId(null)
     setCustomerDetail(null)
     setDetailError(null)
+    setOpeningCustomerId(null)
   }
 
   const handleWorkspaceChange = (id: DistributorWorkspaceId) => {
@@ -262,7 +300,7 @@ export default function DistributorDashboard() {
     handleBackToWorkspace()
   }
 
-  if (loading) {
+  if (loading || openingCustomerId) {
     return (
       <div className="flex h-full min-h-[40vh] w-full items-center justify-center bg-slate-50">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-blue-700" />
@@ -270,7 +308,7 @@ export default function DistributorDashboard() {
     )
   }
 
-  if (error || !data || !commData || !aiData) {
+  if (error || !data || !aiData) {
     return (
       <div className="flex h-full min-h-[40vh] w-full items-center justify-center bg-slate-50 px-4">
         <p className="text-sm text-slate-600">
@@ -281,12 +319,12 @@ export default function DistributorDashboard() {
   }
 
   const workspaceTabs = [
-    { id: "customers" as const, label: "Customer Workspace" },
-    {
-      id: "communication" as const,
-      label: "Communication",
-      badge: commData.inboxBadgeCount,
-    },
+    { id: "customers" as const, label: "Customer Dashboard" },
+    // {
+    //   id: "communication" as const,
+    //   label: "Communication",
+    //   badge: commData.inboxBadgeCount,
+    // },
     { id: "ai_performance" as const, label: "AI Agent Performance" },
   ]
 
@@ -321,7 +359,7 @@ export default function DistributorDashboard() {
             onClick={handleBackToWorkspace}
             className="mt-2 text-sm font-semibold text-blue-700 hover:underline"
           >
-            ← Back to Customer Workspace
+            ← Back to Customer Dashboard
           </button>
           <p className="mt-4 text-sm text-slate-600">
             {detailError ?? "Customer details are unavailable."}
@@ -343,11 +381,7 @@ export default function DistributorDashboard() {
           detail={customerDetail}
           busyActionId={busyActionId}
           onBack={handleBackToWorkspace}
-          backLabel={
-            workspace === "communication"
-              ? "← Back to Communication"
-              : "← Back to Customer Workspace"
-          }
+          backLabel="← Back to Customer Dashboard"
           onInlineAction={handleInlineAction}
         />
       </div>
@@ -364,6 +398,12 @@ export default function DistributorDashboard() {
         />
       </div>
 
+      {detailError && !selectedCustomerId ? (
+        <div className="mx-4 mt-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-6">
+          {detailError}
+        </div>
+      ) : null}
+
       {workspace === "customers" ? (
         <CustomerWorkspaceDashboard
           data={data}
@@ -373,12 +413,12 @@ export default function DistributorDashboard() {
         />
       ) : null}
 
-      {workspace === "communication" ? (
+      {/* {workspace === "communication" ? (
         <CommunicationWorkspace
           data={commData}
           onOpenCustomer={handleOpenDetails}
         />
-      ) : null}
+      ) : null} */}
 
       {workspace === "ai_performance" ? (
         <AiAgentPerformance data={aiData} />

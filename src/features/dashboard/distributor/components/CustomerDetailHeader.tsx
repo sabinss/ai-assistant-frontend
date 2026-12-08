@@ -30,7 +30,7 @@ export default function CustomerDetailHeader({
   customer,
   customerSince,
   onBack,
-  backLabel = "← Back to Customer Workspace",
+  backLabel = "← Back to Customer Dashboard",
 }: CustomerDetailHeaderProps) {
   const priority = resolveCustomerPriority(customer)
   const statusTone =

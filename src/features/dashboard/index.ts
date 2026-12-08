@@ -9,7 +9,10 @@ export {
   resolveDashboardKind,
 } from "./resolveDashboardKind"
 export { fetchOrganizationIndustry } from "./api/organizationIndustry"
-export { fetchOrganizationDashboardData } from "./api/dashboardData"
+export {
+  fetchOrganizationDashboardData,
+  fetchDistributorDashboardCustomerByCompanyId,
+} from "./api/dashboardData"
 export { useOrganizationIndustry } from "./hooks/useOrganizationIndustry"
 export {
   PatientPrioritiesDashboard,
