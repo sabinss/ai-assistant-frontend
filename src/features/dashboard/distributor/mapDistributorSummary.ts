@@ -1,5 +1,6 @@
 import type {
   DistributorCustomer,
+  DistributorCustomerDetail,
   DistributorCustomerStatus,
   DistributorSummaryGroupId,
   DistributorSummaryStat,
@@ -236,56 +237,101 @@ function mapCustomerStatus(
   return "Active"
 }
 
+function mapApiCustomerRow(
+  row: DistributorSummaryApiCustomer,
+  index = 0
+): DistributorCustomer {
+  const companyId = String(row.company_id ?? "").trim()
+  const id = companyId || `api-customer-${index}`
+
+  return {
+    id,
+    companyName: String(row.company_name ?? "Unknown company").trim(),
+    customerType: String(row.industry ?? "").trim(),
+    primaryContact: String(row.primary_contact ?? "").trim(),
+    contactRole: String(row.contact_role ?? "").trim() || undefined,
+    email: String(row.contact_email ?? "").trim() || undefined,
+    phone: String(row.contact_phone ?? "").trim() || undefined,
+    customerSince: String(row.customer_since ?? "").trim() || undefined,
+    tenantId: String(row.tenant_id ?? "").trim() || undefined,
+    assignedTo: String(row.assigned_to ?? "Unassigned").trim() || "Unassigned",
+    status: mapCustomerStatus(row.customer_status),
+    lifetimeRevenue: kUsdToDollars(row.lifetime_revenue_k_usd),
+    yearRevenue: kUsdToDollars(row.last_12m_revenue_k_usd),
+    yearGrowthPct: null,
+    daysSinceOrder: toCount(row.last_purchase_days),
+    usualCycleDays: 0,
+    churnScore: toScore(row.churn_score),
+    opportunityScore: toScore(row.opportunity_score),
+    sentimentScore: toScore(row.sentiment_score),
+    outstandingBalance: 0,
+    whyAttention: "",
+    recommendedNext: "",
+    attentionReason: "",
+    recentActivity: [],
+  }
+}
+
 /**
- * Map `distributorSummary.customers` → Customer Workspace rows.
- *
- * Field mapping:
- * - company_name → companyName
- * - industry → customerType
- * - primary_contact → primaryContact
- * - customer_status → status
- * - churn_score / opportunity_score / sentiment_score → score metrics
- * - last_purchase_days → daysSinceOrder (`Last order N days ago`)
- * - last_12m_revenue_k_usd → yearRevenue (* 1000, currency)
- * - assigned_to → assignedTo
+ * Map `distributorSummary.customers` → Customer Dashboard rows.
  */
 export function mapDistributorCustomers(
   summary: DistributorSummaryApi | null | undefined
 ): DistributorCustomer[] {
   const rows = summary?.customers
   if (!Array.isArray(rows) || rows.length === 0) return []
+  return rows.map((row, index) => mapApiCustomerRow(row, index))
+}
 
-  return rows.map((row, index) => {
-    const companyId = String(row.company_id ?? "").trim()
-    const id = companyId || `api-customer-${index}`
+/**
+ * Map GET `/organization/dashboard/data/distributor?company_id=...` response
+ * (array or single object) → Customer Detail view model.
+ */
+export function mapDistributorCustomerDetailFromApi(
+  response: unknown
+): DistributorCustomerDetail | null {
+  const row = Array.isArray(response)
+    ? (response[0] as DistributorSummaryApiCustomer | undefined)
+    : response && typeof response === "object"
+      ? (response as DistributorSummaryApiCustomer)
+      : undefined
 
-    return {
-      id,
-      companyName: String(row.company_name ?? "Unknown company").trim(),
-      customerType: String(row.industry ?? "").trim(),
-      primaryContact: String(row.primary_contact ?? "").trim(),
-      contactRole: String(row.contact_role ?? "").trim() || undefined,
-      email: String(row.contact_email ?? "").trim() || undefined,
-      phone: String(row.contact_phone ?? "").trim() || undefined,
-      customerSince: String(row.customer_since ?? "").trim() || undefined,
-      tenantId: String(row.tenant_id ?? "").trim() || undefined,
-      assignedTo: String(row.assigned_to ?? "Unassigned").trim() || "Unassigned",
-      status: mapCustomerStatus(row.customer_status),
-      lifetimeRevenue: kUsdToDollars(row.lifetime_revenue_k_usd),
-      yearRevenue: kUsdToDollars(row.last_12m_revenue_k_usd),
-      yearGrowthPct: null,
-      daysSinceOrder: toCount(row.last_purchase_days),
-      usualCycleDays: 0,
-      churnScore: toScore(row.churn_score),
-      opportunityScore: toScore(row.opportunity_score),
-      sentimentScore: toScore(row.sentiment_score),
-      outstandingBalance: 0,
-      whyAttention: "",
-      recommendedNext: "",
-      attentionReason: "",
-      recentActivity: [],
-    }
-  })
+  if (!row || typeof row !== "object") return null
+
+  const customer = mapApiCustomerRow(row)
+  const contactRole = String(row.contact_role ?? "").trim()
+  const email = String(row.contact_email ?? "").trim()
+  const phone = String(row.contact_phone ?? "").trim()
+  const customerSince = String(row.customer_since ?? "").trim()
+  const primaryName = customer.primaryContact
+
+  return {
+    customer,
+    customerSince,
+    contactRole,
+    email,
+    phone,
+    attentionLabel: "",
+    contacts: primaryName
+      ? [
+          {
+            id: `${customer.id}_primary`,
+            name: primaryName,
+            role: contactRole || "Primary contact",
+            email,
+            phone,
+            primary: true,
+          },
+        ]
+      : [],
+    actions: [],
+    messages: {
+      texts: [],
+      emails: [],
+      whatsapp: [],
+      calls: [],
+    },
+  }
 }
 
 const GROUP_KEY_TO_ID: Record<string, DistributorSummaryGroupId> = {
