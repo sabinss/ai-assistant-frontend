@@ -283,21 +283,67 @@ export function mapDistributorCustomers(
   return rows.map((row, index) => mapApiCustomerRow(row, index))
 }
 
+function isCustomerDetailRow(
+  value: unknown
+): value is DistributorSummaryApiCustomer {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  const row = value as Record<string, unknown>
+  return (
+    row.company_id != null ||
+    row.company_name != null ||
+    row.primary_contact != null
+  )
+}
+
 /**
- * Map GET `/organization/dashboard/data/distributor?company_id=...` response
- * (array or single object) → Customer Detail view model.
+ * Normalize distributor customer-detail API payloads into a single customer row.
+ * Supports:
+ * - `[ { company_id, ... } ]`
+ * - `{ company_id, ... }`
+ * - `{ data: [...] | {...} }`
+ * - `{ customer: {...} }` / `{ result: ... }` / `{ payload: ... }`
  */
-export function mapDistributorCustomerDetailFromApi(
+export function extractDistributorCustomerDetailRow(
   response: unknown
-): DistributorCustomerDetail | null {
-  const row = Array.isArray(response)
-    ? (response[0] as DistributorSummaryApiCustomer | undefined)
-    : response && typeof response === "object"
-      ? (response as DistributorSummaryApiCustomer)
-      : undefined
+): DistributorSummaryApiCustomer | null {
+  if (response == null) return null
 
-  if (!row || typeof row !== "object") return null
+  if (Array.isArray(response)) {
+    const first = response.find(isCustomerDetailRow)
+    return first ?? null
+  }
 
+  if (typeof response !== "object") return null
+
+  if (isCustomerDetailRow(response)) {
+    return response
+  }
+
+  const root = response as Record<string, unknown>
+  const nestedKeys = [
+    "data",
+    "customer",
+    "result",
+    "payload",
+    "distributorCustomer",
+    "company",
+  ]
+
+  for (const key of nestedKeys) {
+    const nested = root[key]
+    if (Array.isArray(nested)) {
+      const first = nested.find(isCustomerDetailRow)
+      if (first) return first
+    }
+    if (isCustomerDetailRow(nested)) return nested
+  }
+
+  return null
+}
+
+function toCustomerDetailView(
+  row: DistributorSummaryApiCustomer
+): DistributorCustomerDetail {
   const customer = mapApiCustomerRow(row)
   const contactRole = String(row.contact_role ?? "").trim()
   const email = String(row.contact_email ?? "").trim()
@@ -320,6 +366,60 @@ export function mapDistributorCustomerDetailFromApi(
             role: contactRole || "Primary contact",
             email,
             phone,
+            primary: true,
+          },
+        ]
+      : [],
+    actions: [],
+    messages: {
+      texts: [],
+      emails: [],
+      whatsapp: [],
+      calls: [],
+    },
+  }
+}
+
+/**
+ * Map GET `/organization/dashboard/data/distributor?company_id=...` response
+ * → Customer Detail view model.
+ */
+export function mapDistributorCustomerDetailFromApi(
+  response: unknown
+): DistributorCustomerDetail | null {
+  try {
+    const row = extractDistributorCustomerDetailRow(response)
+    if (!row) return null
+    return toCustomerDetailView(row)
+  } catch (err) {
+    console.error(
+      "[mapDistributorCustomerDetailFromApi] Failed to map detail response",
+      err,
+      response
+    )
+    return null
+  }
+}
+
+/** Build detail view from an already-mapped list customer (offline fallback). */
+export function mapDistributorCustomerDetailFromListCustomer(
+  customer: DistributorCustomer
+): DistributorCustomerDetail {
+  return {
+    customer,
+    customerSince: customer.customerSince ?? "",
+    contactRole: customer.contactRole ?? "",
+    email: customer.email ?? "",
+    phone: customer.phone ?? "",
+    attentionLabel: "",
+    contacts: customer.primaryContact
+      ? [
+          {
+            id: `${customer.id}_primary`,
+            name: customer.primaryContact,
+            role: customer.contactRole || "Primary contact",
+            email: customer.email ?? "",
+            phone: customer.phone ?? "",
             primary: true,
           },
         ]

@@ -160,14 +160,16 @@ export default function CustomerDetailDetailsTab({
           <Field label="Customer since" value={detail.customerSince} />
           <Field label="Assigned to" value={customer.assignedTo} />
           <Field label="Customer status" value={customer.status} />
-          <Field
-            label="Outstanding balance"
-            value={formatCurrency(customer.outstandingBalance)}
-          />
+          {customer.outstandingBalance > 0 ? (
+            <Field
+              label="Outstanding balance"
+              value={formatCurrency(customer.outstandingBalance)}
+            />
+          ) : null}
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard
           label="Lifetime revenue"
           value={formatCompactCurrency(customer.lifetimeRevenue)}
@@ -197,10 +199,12 @@ export default function CustomerDetailDetailsTab({
               : undefined
           }
         />
-        <MetricCard
-          label="Outstanding balance"
-          value={formatCurrency(customer.outstandingBalance)}
-        />
+        {customer.outstandingBalance > 0 ? (
+          <MetricCard
+            label="Outstanding balance"
+            value={formatCurrency(customer.outstandingBalance)}
+          />
+        ) : null}
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">

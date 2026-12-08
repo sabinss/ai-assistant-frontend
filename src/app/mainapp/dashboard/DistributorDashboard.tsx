@@ -21,6 +21,7 @@ import {
 import {
   extractDistributorSummary,
   mapDistributorCustomerDetailFromApi,
+  mapDistributorCustomerDetailFromListCustomer,
   mapDistributorCustomers,
   mapDistributorSummaryCards,
   mapDistributorSummaryGroupMemberIds,
@@ -221,14 +222,28 @@ export default function DistributorDashboard() {
 
   const handleOpenDetails = useCallback(
     async (customerId: string) => {
-      if (!access_token) {
-        setDetailError("Sign-in is required to load customer details.")
-        return
+      setDetailError(null)
+
+      const listCustomer = data?.customers.find((c) => c.id === customerId)
+
+      // Navigate immediately from list-row data so a mapper/network miss
+      // never blocks the detail screen when we already know the customer.
+      if (listCustomer) {
+        setCustomerDetail(
+          mapDistributorCustomerDetailFromListCustomer(listCustomer)
+        )
+        setSelectedCustomerId(customerId)
+      } else {
+        setOpeningCustomerId(customerId)
       }
 
-      setOpeningCustomerId(customerId)
-      setDetailError(null)
-      setCustomerDetail(null)
+      if (!access_token) {
+        if (!listCustomer) {
+          setDetailError("Sign-in is required to load customer details.")
+          setOpeningCustomerId(null)
+        }
+        return
+      }
 
       try {
         // company_id on list rows is stored as customer.id from the API mapper.
@@ -242,24 +257,37 @@ export default function DistributorDashboard() {
         )
 
         const detail = mapDistributorCustomerDetailFromApi(response)
-        if (!detail) {
-          setDetailError("Customer details are unavailable.")
+        if (detail) {
+          setCustomerDetail(detail)
+          setSelectedCustomerId(customerId)
+          setDetailError(null)
           return
         }
 
-        setCustomerDetail(detail)
-        setSelectedCustomerId(customerId)
+        console.warn(
+          "[DistributorDashboard] Detail API returned data but mapper found no customer row",
+          response
+        )
+
+        if (!listCustomer) {
+          setDetailError("Customer details are unavailable.")
+        }
       } catch (err) {
         console.error(
           "[DistributorDashboard] Failed to load /organization/dashboard/data/distributor",
           err
         )
-        setDetailError("Failed to load customer details")
+
+        // Keep list-backed detail if we already opened it; only surface
+        // the failure when there was nothing to fall back to.
+        if (!listCustomer) {
+          setDetailError("Failed to load customer details")
+        }
       } finally {
         setOpeningCustomerId(null)
       }
     },
-    [access_token]
+    [access_token, data?.customers]
   )
 
   const handleBackToWorkspace = () => {
