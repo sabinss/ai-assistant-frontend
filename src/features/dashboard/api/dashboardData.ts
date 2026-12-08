@@ -23,3 +23,18 @@ export async function fetchOrganizationDashboardData(
   })
   return data
 }
+
+/**
+ * GET `/organization/dashboard/data/distributor?company_id=...`
+ * Distributor customer detail payload for a single company.
+ */
+export async function fetchDistributorDashboardCustomerByCompanyId(
+  accessToken: string,
+  companyId: string
+): Promise<unknown> {
+  const { data } = await http.get("/organization/dashboard/data/distributor", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    params: { company_id: companyId },
+  })
+  return data
+}

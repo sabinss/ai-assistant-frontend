@@ -84,7 +84,7 @@ export default function CustomerDetailActionsTab({
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             Manage all actions for {companyName}. Updates also appear in the
-            Customer Workspace.
+            Customer Dashboard.
           </p>
         </div>
 

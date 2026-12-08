@@ -406,7 +406,7 @@ const { summaryStats, priorityFilters } = buildSummaryAndFilters(
 export const sampleCustomerWorkspaceData: DistributorCustomerWorkspaceData = {
   orgName: "QDI Surfaces",
   updatedLabel: "Refreshed Dec 3, 2026",
-  title: "Customer Workspace",
+  title: "Customer Dashboard",
   subtitle:
     "Manage customer priorities, sales opportunities and recommended actions in one place.",
   listNote: "Click a priority tab again to clear the filter.",
