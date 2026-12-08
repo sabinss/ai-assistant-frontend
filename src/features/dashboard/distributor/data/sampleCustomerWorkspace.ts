@@ -4,7 +4,13 @@ import type {
   DistributorCustomerWorkspaceData,
   DistributorPriorityId,
 } from "../types"
-import { resolveCustomerPriority } from "../utils/customerFilters"
+import {
+  isBackendChurnRisk,
+  isBackendDormant,
+  isBackendSalesOpportunity,
+  isBackendVeryHigh,
+  resolveCustomerPriority,
+} from "../utils/customerFilters"
 
 export { resolveCustomerPriority }
 
@@ -305,37 +311,28 @@ export function isOpenAction(status: DistributorAction["status"]): boolean {
 
 function buildSummaryAndFilters(
   customerList: DistributorCustomer[],
-  actionList: DistributorAction[],
   totalSystemCustomers: number
 ): Pick<
   DistributorCustomerWorkspaceData,
   "summaryStats" | "priorityFilters"
 > {
-  const openByCustomer = new Set(
-    actionList.filter((a) => isOpenAction(a.status)).map((a) => a.customerId)
-  )
-
-  const hasOpen = (c: DistributorCustomer) => openByCustomer.has(c.id)
   const priorityOf = resolveCustomerPriority
 
   const groups = {
-    very: (c: DistributorCustomer) =>
-      hasOpen(c) && priorityOf(c) === "very_high",
-    risk: (c: DistributorCustomer) => c.churnScore >= 65,
-    opp: (c: DistributorCustomer) => c.opportunityScore >= 70,
-    dormant: (c: DistributorCustomer) => c.status === "Dormant",
-    aiassigned: (c: DistributorCustomer) => c.assignedTo === "AI agent",
+    // Match live distributor backend group rules.
+    very: (c: DistributorCustomer) => isBackendVeryHigh(c),
+    risk: (c: DistributorCustomer) => isBackendChurnRisk(c),
+    opp: (c: DistributorCustomer) => isBackendSalesOpportunity(c),
+    dormant: (c: DistributorCustomer) => isBackendDormant(c),
+    aiassigned: (c: DistributorCustomer) =>
+      /ai\s*agent/i.test(c.assignedTo),
   }
 
   const priorityCounts = {
-    very_high: customerList.filter(
-      (c) => hasOpen(c) && priorityOf(c) === "very_high"
-    ).length,
-    high: customerList.filter((c) => hasOpen(c) && priorityOf(c) === "high")
+    very_high: customerList.filter((c) => priorityOf(c) === "very_high")
       .length,
-    normal: customerList.filter(
-      (c) => hasOpen(c) && priorityOf(c) === "normal"
-    ).length,
+    high: customerList.filter((c) => priorityOf(c) === "high").length,
+    normal: customerList.filter((c) => priorityOf(c) === "normal").length,
   }
 
   return {
@@ -344,28 +341,28 @@ function buildSummaryAndFilters(
         id: "very",
         label: "Very High",
         count: customerList.filter(groups.very).length,
-        description: "Customers with urgent open actions",
+        description: "Opportunity score 80 or above",
         tone: "danger",
       },
       {
         id: "risk",
         label: "Churn Risk",
         count: customerList.filter(groups.risk).length,
-        description: "Churn score 65 or above",
+        description: "Churn score 100 or 75",
         tone: "danger",
       },
       {
         id: "opp",
         label: "Sales Opportunities",
         count: customerList.filter(groups.opp).length,
-        description: "Opportunity score 70 or above",
+        description: "Opportunity score 100 or 75",
         tone: "success",
       },
       {
         id: "dormant",
         label: "Dormant",
         count: customerList.filter(groups.dormant).length,
-        description: "Accounts to reactivate",
+        description: "Dormant/inactive or last purchase over 90 days",
         tone: "warning",
       },
       {
@@ -395,7 +392,6 @@ const TOTAL_SYSTEM_CUSTOMERS = 366
 
 const { summaryStats, priorityFilters } = buildSummaryAndFilters(
   customers,
-  actions,
   TOTAL_SYSTEM_CUSTOMERS
 )
 
@@ -423,7 +419,6 @@ export function rebuildWorkspaceDerived(
 ): DistributorCustomerWorkspaceData {
   const derived = buildSummaryAndFilters(
     data.customers,
-    data.actions,
     data.totalSystemCustomers
   )
   return { ...data, ...derived }
