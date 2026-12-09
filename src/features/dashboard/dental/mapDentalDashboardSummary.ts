@@ -48,7 +48,7 @@ export function mapDentalDashboardSummaryStats(
   return [
     {
       id: "very_high",
-      label: "Very High",
+      label: "Total need Attention",
       count: toCount(d.veryhigh_urgency_count),
       description: "patients need the team's attention today",
       tone: "very_high",

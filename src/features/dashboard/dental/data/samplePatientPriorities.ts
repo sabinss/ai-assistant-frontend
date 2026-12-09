@@ -14,7 +14,7 @@ export const samplePatientPrioritiesData: PatientPrioritiesDashboardData = {
   summaryStats: [
     {
       id: "very_high",
-      label: "Very High",
+      label: "Total need Attention",
       count: 6,
       description: "patients need a person today",
       tone: "very_high",

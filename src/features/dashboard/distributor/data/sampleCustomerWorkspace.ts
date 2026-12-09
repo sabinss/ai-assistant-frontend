@@ -339,7 +339,7 @@ function buildSummaryAndFilters(
     summaryStats: [
       {
         id: "very",
-        label: "Very High",
+        label: "Total need Attention",
         count: customerList.filter(groups.very).length,
         description: "Opportunity score 80 or above",
         tone: "danger",
@@ -400,8 +400,8 @@ const { summaryStats, priorityFilters } = buildSummaryAndFilters(
  * Keep shape identical to the future real API response so the UI can swap sources.
  */
 export const sampleCustomerWorkspaceData: DistributorCustomerWorkspaceData = {
-  orgName: "QDI Surfaces",
-  updatedLabel: "Refreshed Dec 3, 2026",
+  orgName: "",
+  updatedLabel: "",
   title: "Customer Dashboard",
   subtitle:
     "Manage customer priorities, sales opportunities and recommended actions in one place.",
