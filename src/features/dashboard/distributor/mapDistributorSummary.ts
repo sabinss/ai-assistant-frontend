@@ -95,7 +95,7 @@ const CARD_META: Record<
     id: "very",
     description: "Customers with urgent open actions",
     tone: "danger",
-    fallbackLabel: "Very High",
+    fallbackLabel: "Total need Attention",
   },
   churnRisk: {
     id: "risk",
@@ -192,7 +192,11 @@ export function mapDistributorSummaryCards(
 
     return {
       id: meta.id,
-      label: apiCard?.label?.trim() || meta.fallbackLabel,
+      // Keep product copy for Very High card even if API still sends "Very High".
+      label:
+        key === "veryHigh"
+          ? meta.fallbackLabel
+          : apiCard?.label?.trim() || meta.fallbackLabel,
       count: toCount(
         countFromCard != null ? countFromCard : countFromCounts
       ),
