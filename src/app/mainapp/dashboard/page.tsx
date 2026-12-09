@@ -3,6 +3,7 @@
 import { useOrganizationIndustry } from "@/features/dashboard/hooks/useOrganizationIndustry"
 import DefaultDashboard from "./DefaultDashboard"
 import DentalClinicDashboard from "./DentalClinicDashboard"
+import DistributorDashboard from "./DistributorDashboard"
 
 /**
  * Industry-aware dashboard entry.
@@ -24,6 +25,8 @@ export default function DashboardPage() {
   switch (dashboardKind) {
     case "dental_clinic":
       return <DentalClinicDashboard />
+    case "distributor":
+      return <DistributorDashboard />
     case "default":
     default:
       return <DefaultDashboard />
