@@ -67,7 +67,6 @@ export type DistributorSummaryApiCustomer = {
   opp_score?: number
   sentiment_score?: number
   action_detail?: string
-  reason?: string
   [key: string]: unknown
 }
 
@@ -315,12 +314,11 @@ function mapApiCustomerRow(
     sentimentScore:
       pickScore(raw, ["sentiment_score", "sentimentScore"]) ?? 0,
     outstandingBalance: 0,
-    whyAttention: String(raw.reason ?? row.reason ?? "").trim(),
+    whyAttention: String(raw.reason ?? "").trim(),
     recommendedNext: "",
     attentionReason: "",
     recentActivity: [],
     actionDetail: String(row.action_detail ?? "").trim() || undefined,
-    reason: String(raw.reason ?? row.reason ?? "").trim() || undefined,
   }
 }
 

@@ -83,11 +83,8 @@ export default function CustomerWorkspaceDashboard({
       if (statusFilter !== "All" && customer.status !== statusFilter) {
         return false
       }
-      // Same as Dental industry dashboard: only rows assigned specifically to "Team".
-      if (
-        teamOnly &&
-        customer.assignedTo.trim().toLowerCase() !== "team"
-      ) {
+      // When ticked: show everyone except customers assigned to the AI agent.
+      if (teamOnly && /ai\s*agent/i.test(customer.assignedTo)) {
         return false
       }
       if (!matchesCustomerSearch(customer, search)) {

@@ -23,7 +23,7 @@ import { usePathname } from "next/navigation"
 import QuickLinks from "@/components/ui/quick-links"
 import { useEffect, useRef } from "react"
 import { useOrganizationIndustry } from "@/features/dashboard/hooks/useOrganizationIndustry"
-import { DENTAL_CLINIC_INDUSTRY } from "@/features/dashboard/resolveDashboardKind"
+import { isDistributorIndustry } from "@/features/dashboard/resolveDashboardKind"
 
 function getNavLinks(rolePermission: any, hideList: string[] = []) {
   const mainLinks = [
@@ -139,8 +139,7 @@ function Navbar() {
   const { setCollapse, setOpen, isCollapsed, showSideBar } = useNavBarStore()
   const { rolePermission, role } = useAuth()
   const { industry } = useOrganizationIndustry()
-  const hideList =
-    industry === DENTAL_CLINIC_INDUSTRY ? ["Intel Brief"] : []
+  const hideList = isDistributorIndustry(industry) ? ["Intel Brief"] : []
 
   useEffect(() => {
     const handleResize = () => {
