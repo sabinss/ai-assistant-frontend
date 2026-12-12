@@ -57,14 +57,8 @@ export default function CustomerRow({
     customer.yearGrowthPct != null && Number.isFinite(customer.yearGrowthPct)
   const hasNextOpenAction = Boolean(actionDetail) || Boolean(next)
 
-  const reasonText =
-    customer.reason?.trim() ||
-    customer.whyAttention?.trim() ||
-    next?.reason?.trim() ||
-    ""
-
   return (
-    <article className="grid grid-cols-1 gap-4 border-b border-slate-100 px-4 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1fr)_minmax(0,0.85fr)] lg:items-start lg:gap-4 lg:px-5">
+    <article className="grid grid-cols-1 gap-4 border-b border-slate-100 px-4 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,0.9fr)] lg:items-start lg:gap-4 lg:px-5">
       <div className="min-w-0">
         <button
           type="button"
@@ -188,19 +182,6 @@ export default function CustomerRow({
             Action: {next.assignedTo}
           </p>
         ) : null}
-      </div>
-
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          Reason
-        </p>
-        {reasonText ? (
-          <p className="mt-1 text-sm leading-relaxed text-slate-700">
-            {reasonText}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm font-medium text-slate-500">—</p>
-        )}
       </div>
 
       <div className="min-w-0">
