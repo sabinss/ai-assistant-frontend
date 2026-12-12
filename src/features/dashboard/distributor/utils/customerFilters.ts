@@ -4,27 +4,35 @@ import type {
   DistributorSummaryGroupId,
 } from "../types"
 
-/** Backend `veryHigh`: opportunity_score >= 80 */
-export function isBackendVeryHigh(customer: DistributorCustomer): boolean {
-  return Number(customer.opportunityScore) >= 80
+/** Prefer continuous display score when API sent both bucket + display values. */
+export function effectiveOpportunityScore(
+  customer: DistributorCustomer
+): number {
+  return Number(
+    customer.opportunityScoreDisplay ?? customer.opportunityScore ?? 0
+  )
 }
 
-/** Backend `churnRisk`: churn_score === 100 || === 75 */
+/** Total need Attention / veryHigh: opportunity score >= 80 */
+export function isBackendVeryHigh(customer: DistributorCustomer): boolean {
+  return effectiveOpportunityScore(customer) >= 80
+}
+
+/** Churn Risk: churn_score === 100 || === 75 */
 export function isBackendChurnRisk(customer: DistributorCustomer): boolean {
   const score = Number(customer.churnScore)
   return score === 100 || score === 75
 }
 
-/** Backend `salesOpportunities`: opportunity_score === 100 || === 75 */
+/** Sales Opportunities: opportunity score > 70 */
 export function isBackendSalesOpportunity(
   customer: DistributorCustomer
 ): boolean {
-  const score = Number(customer.opportunityScore)
-  return score === 100 || score === 75
+  return effectiveOpportunityScore(customer) > 70
 }
 
 /**
- * Backend `dormant`:
+ * Dormant:
  * status dormant/inactive OR last_purchase_days > 90
  * (`inactive` is mapped to status "Dormant" when loading API rows.)
  */
@@ -36,12 +44,9 @@ export function isBackendDormant(customer: DistributorCustomer): boolean {
 
 /**
  * Priority buckets used by the Very High / High / Normal chips.
- * Aligned with distributor backend group rules:
- * - Very High → opportunity_score >= 80
- * - High → churn_score is 100 or 75, or dormant/inactive / last purchase > 90 days
+ * - Very High → opportunity score >= 80
+ * - High → churn 100/75, or dormant / last purchase > 90 days
  * - Normal → everyone else
- *
- * (Sales-opportunity scores 75/100 already fall under Very High via opp >= 80.)
  */
 export function resolveCustomerPriority(
   customer: DistributorCustomer,
@@ -56,22 +61,18 @@ export function resolveCustomerPriority(
   return "normal"
 }
 
+/**
+ * Summary-card list filter — based on each customer's scores/status so the
+ * same customer can appear under every card they qualify for
+ * (e.g. churn risk AND opportunity > 70).
+ */
 export function matchesSummaryGroup(
   customer: DistributorCustomer,
   groupId: DistributorSummaryGroupId,
-  _priority: DistributorPriorityId,
-  groupMemberIds?: Partial<Record<DistributorSummaryGroupId, string[]>>
+  _priority?: DistributorPriorityId,
+  _groupMemberIds?: Partial<Record<DistributorSummaryGroupId, string[]>>
 ): boolean {
   if (groupId === "all") return true
-
-  // When API groups are present, use membership (including empty lists).
-  if (
-    groupMemberIds &&
-    Object.prototype.hasOwnProperty.call(groupMemberIds, groupId)
-  ) {
-    const members = groupMemberIds[groupId] ?? []
-    return members.includes(customer.id)
-  }
 
   switch (groupId) {
     case "very":

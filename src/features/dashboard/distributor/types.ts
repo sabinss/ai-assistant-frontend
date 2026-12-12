@@ -76,7 +76,16 @@ export type DistributorCustomer = {
   daysSinceOrder: number
   usualCycleDays: number
   churnScore: number
+  /**
+   * From API `opportunity_score` — used for summary-card / chip filter rules
+   * (backend buckets such as 75 / 100).
+   */
   opportunityScore: number
+  /**
+   * Continuous opportunity value for UI when API also sends
+   * `expansion_opp_score` / `opp_score` (same pattern as other dashboards).
+   */
+  opportunityScoreDisplay?: number
   sentimentScore: number
   outstandingBalance: number
   whyAttention: string
@@ -90,6 +99,8 @@ export type DistributorCustomer = {
   phone?: string
   customerSince?: string
   tenantId?: string
+  /** From API `action_detail` — shown in the Next Open Action column. */
+  actionDetail?: string
 }
 
 export type DistributorCustomerWorkspaceData = {

@@ -105,6 +105,17 @@ export default function DistributorDashboard() {
         const summaryGroupMemberIds =
           mapDistributorSummaryGroupMemberIds(distributorSummary)
 
+        console.log(
+          "[DistributorDashboard] mapped customer scores (first 5)",
+          apiCustomers.slice(0, 5).map((c) => ({
+            id: c.id,
+            churn: c.churnScore,
+            opp: c.opportunityScore,
+            oppDisplay: c.opportunityScoreDisplay,
+            sentiment: c.sentimentScore,
+          }))
+        )
+
         setData({
           ...workspaceData,
           title: "Customer Dashboard",
