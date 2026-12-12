@@ -187,7 +187,11 @@ export default function CustomerRow({
       <div className="min-w-0">
         <CustomerInlineActions
           action={next ?? null}
-          busy={Boolean(next && busyActionId === next.id)}
+          customerId={customer.id}
+          busy={Boolean(
+            busyActionId &&
+              (busyActionId === next?.id || busyActionId === customer.id)
+          )}
           onAction={onInlineAction}
         />
       </div>

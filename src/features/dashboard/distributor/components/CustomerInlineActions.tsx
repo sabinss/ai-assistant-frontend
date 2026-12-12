@@ -5,17 +5,43 @@ export type InlineActionOp = "complete" | "snooze" | "reject" | "resume"
 
 type CustomerInlineActionsProps = {
   action: DistributorAction | null
+  /** Used when there is no pending action so Complete/Reject still have a target id. */
+  customerId?: string
   busy?: boolean
   onAction: (actionId: string, op: InlineActionOp) => void
 }
 
 export default function CustomerInlineActions({
   action,
+  customerId,
   busy = false,
   onAction,
 }: CustomerInlineActionsProps) {
+  const actionId = action?.id || customerId || ""
+  const canAct = Boolean(actionId)
+
+  // Always show Complete + Reject (including the former "No pending action" state).
   if (!action || !isOpenAction(action.status)) {
-    return <span className="text-sm text-slate-400">No pending action</span>
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          disabled={busy || !canAct}
+          onClick={() => onAction(actionId, "complete")}
+          className="rounded-lg border border-blue-700 bg-blue-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+        >
+          Complete
+        </button>
+        <button
+          type="button"
+          disabled={busy || !canAct}
+          onClick={() => onAction(actionId, "reject")}
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+        >
+          Reject
+        </button>
+      </div>
+    )
   }
 
   if (action.status === "Snoozed") {
@@ -50,14 +76,6 @@ export default function CustomerInlineActions({
         className="rounded-lg border border-blue-700 bg-blue-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
       >
         {action.status === "Approval" ? "Approve" : "Complete"}
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => onAction(action.id, "snooze")}
-        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
-      >
-        Snooze
       </button>
       <button
         type="button"
