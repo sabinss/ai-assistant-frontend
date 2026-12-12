@@ -213,7 +213,10 @@ export default function CustomerDetailDetailsTab({
         </h2>
         <div className="mt-4 flex flex-wrap justify-around gap-4">
           <ScoreRing value={customer.churnScore} label="Churn" inverted />
-          <ScoreRing value={customer.opportunityScore} label="Opportunity" />
+          <ScoreRing
+            value={customer.opportunityScoreDisplay ?? customer.opportunityScore}
+            label="Opportunity"
+          />
           <ScoreRing value={customer.sentimentScore} label="Sentiment" />
         </div>
       </section>

@@ -62,7 +62,11 @@ export type DistributorSummaryApiCustomer = {
   last_purchase_days?: number
   churn_score?: number
   opportunity_score?: number
+  /** Continuous opp score when present (preferred for Opp. UI display). */
+  expansion_opp_score?: number
+  opp_score?: number
   sentiment_score?: number
+  action_detail?: string
   [key: string]: unknown
 }
 
@@ -105,7 +109,7 @@ const CARD_META: Record<
   },
   salesOpportunities: {
     id: "opp",
-    description: "Opportunity score 70 or above",
+    description: "Opportunity score greater than 70",
     tone: "success",
     fallbackLabel: "Sales Opportunities",
   },
@@ -215,11 +219,45 @@ export function mapDistributorTotalCustomers(
   return toCount(summary?.counts?.totalCustomers)
 }
 
-function toScore(value: number | null | undefined): number {
-  if (value == null) return 0
-  const n = Number(value)
+function toScore(value: unknown): number {
+  if (value == null || value === "") return 0
+  const n = typeof value === "number" ? value : Number(String(value).trim())
   if (!Number.isFinite(n)) return 0
   return Math.round(n)
+}
+
+/** First present numeric score among API keys (supports snake_case + camelCase). */
+function pickScore(
+  row: Record<string, unknown>,
+  keys: string[]
+): number | undefined {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(row, key)) continue
+    const raw = row[key]
+    if (raw == null || raw === "") continue
+    const n = toScore(raw)
+    // Allow explicit 0 from API.
+    if (Number.isFinite(Number(raw))) return n
+  }
+  return undefined
+}
+
+/**
+ * Opp. label value:
+ * prefer continuous `expansion_opp_score` / `opp_score` when present,
+ * otherwise `opportunity_score` (may be a 75/100 filter bucket).
+ */
+function pickOpportunityDisplayScore(row: Record<string, unknown>): number {
+  const continuous = pickScore(row, [
+    "expansion_opp_score",
+    "expansionOppScore",
+    "opp_score",
+    "oppScore",
+  ])
+  if (continuous != null) return continuous
+  return (
+    pickScore(row, ["opportunity_score", "opportunityScore"]) ?? 0
+  )
 }
 
 /** `38.1` (k USD) → `38100` dollars for currency formatting. */
@@ -247,6 +285,10 @@ function mapApiCustomerRow(
 ): DistributorCustomer {
   const companyId = String(row.company_id ?? "").trim()
   const id = companyId || `api-customer-${index}`
+  const raw = row as Record<string, unknown>
+  const opportunityScore =
+    pickScore(raw, ["opportunity_score", "opportunityScore"]) ?? 0
+  const opportunityScoreDisplay = pickOpportunityDisplayScore(raw)
 
   return {
     id,
@@ -265,14 +307,18 @@ function mapApiCustomerRow(
     yearGrowthPct: null,
     daysSinceOrder: toCount(row.last_purchase_days),
     usualCycleDays: 0,
-    churnScore: toScore(row.churn_score),
-    opportunityScore: toScore(row.opportunity_score),
-    sentimentScore: toScore(row.sentiment_score),
+    churnScore:
+      pickScore(raw, ["churn_score", "churnScore", "churn_risk_score"]) ?? 0,
+    opportunityScore,
+    opportunityScoreDisplay,
+    sentimentScore:
+      pickScore(raw, ["sentiment_score", "sentimentScore"]) ?? 0,
     outstandingBalance: 0,
     whyAttention: "",
     recommendedNext: "",
     attentionReason: "",
     recentActivity: [],
+    actionDetail: String(row.action_detail ?? "").trim() || undefined,
   }
 }
 

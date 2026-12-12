@@ -30,6 +30,7 @@ export {
   rebuildWorkspaceDerived,
 } from "./data/sampleCustomerWorkspace"
 export {
+  effectiveOpportunityScore,
   isBackendChurnRisk,
   isBackendDormant,
   isBackendSalesOpportunity,

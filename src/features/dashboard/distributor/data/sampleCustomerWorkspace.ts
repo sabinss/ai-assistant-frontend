@@ -355,7 +355,7 @@ function buildSummaryAndFilters(
         id: "opp",
         label: "Sales Opportunities",
         count: customerList.filter(groups.opp).length,
-        description: "Opportunity score 100 or 75",
+        description: "Opportunity score greater than 70",
         tone: "success",
       },
       {

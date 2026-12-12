@@ -42,6 +42,9 @@ export default function CustomerRow({
       return order.indexOf(a.priority) - order.indexOf(b.priority)
     })
   const next = openActions.find((a) => a.status !== "Snoozed") ?? openActions[0]
+  const actionDetail = customer.actionDetail?.trim() || ""
+  const opportunityDisplay =
+    customer.opportunityScoreDisplay ?? customer.opportunityScore
   const statusTone =
     customer.status === "At risk"
       ? "danger"
@@ -52,6 +55,7 @@ export default function CustomerRow({
   const hasAttentionReason = Boolean(customer.attentionReason?.trim())
   const showGrowth =
     customer.yearGrowthPct != null && Number.isFinite(customer.yearGrowthPct)
+  const hasNextOpenAction = Boolean(actionDetail) || Boolean(next)
 
   return (
     <article className="grid grid-cols-1 gap-4 border-b border-slate-100 px-4 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,0.9fr)] lg:items-start lg:gap-4 lg:px-5">
@@ -84,10 +88,8 @@ export default function CustomerRow({
           <span className={SCORE_TONE_CLASS[scoreTone(customer.churnScore, true)]}>
             Churn {customer.churnScore}
           </span>
-          <span
-            className={SCORE_TONE_CLASS[scoreTone(customer.opportunityScore)]}
-          >
-            Opp. {customer.opportunityScore}
+          <span className={SCORE_TONE_CLASS[scoreTone(opportunityDisplay)]}>
+            Opp. {opportunityDisplay}
           </span>
           <span
             className={SCORE_TONE_CLASS[scoreTone(customer.sentimentScore)]}
@@ -139,21 +141,27 @@ export default function CustomerRow({
         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           Next open action
         </p>
-        {next ? (
+        {hasNextOpenAction ? (
           <>
             <p className="mt-1 text-sm font-semibold text-slate-900">
-              {next.title}
+              {actionDetail || next?.title}
             </p>
-            <p className="mt-1 text-sm text-slate-500">{next.reason}</p>
-            <div className="mt-2">
-              <CustomerPill
-                label={`${next.due} · ${next.status}`}
-                tone={next.due === "Overdue" ? "danger" : "warning"}
-              />
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {openActions.length} open · {actions.length} total
-            </p>
+            {!actionDetail && next?.reason ? (
+              <p className="mt-1 text-sm text-slate-500">{next.reason}</p>
+            ) : null}
+            {next ? (
+              <>
+                <div className="mt-2">
+                  <CustomerPill
+                    label={`${next.due} · ${next.status}`}
+                    tone={next.due === "Overdue" ? "danger" : "warning"}
+                  />
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {openActions.length} open · {actions.length} total
+                </p>
+              </>
+            ) : null}
           </>
         ) : (
           <p className="mt-1 text-sm font-medium text-slate-500">
