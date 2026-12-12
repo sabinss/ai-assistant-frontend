@@ -101,6 +101,8 @@ export type DistributorCustomer = {
   tenantId?: string
   /** From API `action_detail` — shown in the Next Open Action column. */
   actionDetail?: string
+  /** From API `reason` — shown in the Reason column. */
+  reason?: string
 }
 
 export type DistributorCustomerWorkspaceData = {
