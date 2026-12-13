@@ -163,63 +163,147 @@ function toCount(value: number | null | undefined): number {
   return Math.floor(n)
 }
 
-function asCountView(value: unknown): DistributorCountView | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
-  return value as DistributorCountView
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null
+  return value as Record<string, unknown>
+}
+
+/** Read a count from countView using snake_case / camelCase / case-insensitive keys. */
+function readCountViewField(
+  countView: Record<string, unknown>,
+  ...keys: string[]
+): number | undefined {
+  const lowerKeyMap = new Map(
+    Object.keys(countView).map((k) => [k.toLowerCase(), k] as const)
+  )
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(countView, key)) {
+      const raw = countView[key]
+      if (raw == null || raw === "") continue
+      return toCount(raw as number)
+    }
+    const actual = lowerKeyMap.get(key.toLowerCase())
+    if (actual != null) {
+      const raw = countView[actual]
+      if (raw == null || raw === "") continue
+      return toCount(raw as number)
+    }
+  }
+  return undefined
+}
+
+/**
+ * Normalize API `countView` / `count_view` into canonical snake_case fields.
+ */
+export function normalizeCountView(
+  value: unknown
+): DistributorCountView | undefined {
+  const raw = asRecord(value)
+  if (!raw) return undefined
+
+  const normalized: DistributorCountView = {
+    very_high: readCountViewField(raw, "very_high", "veryHigh"),
+    churn_risk: readCountViewField(raw, "churn_risk", "churnRisk"),
+    sales_opportunities: readCountViewField(
+      raw,
+      "sales_opportunities",
+      "salesOpportunities"
+    ),
+    dormant: readCountViewField(raw, "dormant"),
+    ai_agent_assigned: readCountViewField(
+      raw,
+      "ai_agent_assigned",
+      "aiAgentAssigned"
+    ),
+    total_customers: readCountViewField(
+      raw,
+      "total_customers",
+      "totalCustomers"
+    ),
+  }
+
+  // Keep only if at least one field was present.
+  const hasAny = Object.values(normalized).some((v) => v != null)
+  return hasAny ? normalized : undefined
+}
+
+function pickCountViewFrom(
+  ...sources: Array<Record<string, unknown> | null | undefined>
+): DistributorCountView | undefined {
+  for (const source of sources) {
+    if (!source) continue
+    const view = normalizeCountView(
+      source.countView ?? source.count_view ?? source.CountView
+    )
+    if (view) return view
+  }
+  return undefined
 }
 
 function withCountView(
   summary: DistributorSummaryApi,
   countView?: DistributorCountView
 ): DistributorSummaryApi {
-  if (!countView) return summary
-  return { ...summary, countView: summary.countView ?? countView }
+  const existing = normalizeCountView(summary.countView)
+  const resolved = existing ?? countView
+  if (!resolved) return summary
+  return { ...summary, countView: resolved }
 }
 
 /**
  * Pull `distributorSummary` from the org dashboard API payload.
- * Also attaches top-level `countView` when present.
+ * Prefers `distributorSummary.countView` for card numbers.
  */
 export function extractDistributorSummary(
   response: unknown
 ): DistributorSummaryApi | null {
   if (!response || typeof response !== "object") return null
   const root = response as Record<string, unknown>
-  const rootCountView = asCountView(root.countView)
+  const rootCountView = pickCountViewFrom(root)
 
   if (root.distributorSummary && typeof root.distributorSummary === "object") {
     const summary = root.distributorSummary as DistributorSummaryApi
+    const summaryRecord = asRecord(root.distributorSummary)
     return withCountView(
       summary,
-      asCountView(summary.countView) ?? rootCountView
+      pickCountViewFrom(summaryRecord, root) ?? rootCountView
     )
   }
 
   // Some backends wrap under `data`.
-  const data = root.data
-  if (data && typeof data === "object") {
-    const nested = data as Record<string, unknown>
-    const nestedCountView = asCountView(nested.countView)
+  const data = asRecord(root.data)
+  if (data) {
+    const nestedCountView = pickCountViewFrom(data, root)
     if (
-      nested.distributorSummary &&
-      typeof nested.distributorSummary === "object"
+      data.distributorSummary &&
+      typeof data.distributorSummary === "object"
     ) {
-      const summary = nested.distributorSummary as DistributorSummaryApi
+      const summary = data.distributorSummary as DistributorSummaryApi
+      const summaryRecord = asRecord(data.distributorSummary)
       return withCountView(
         summary,
-        asCountView(summary.countView) ?? nestedCountView ?? rootCountView
+        pickCountViewFrom(summaryRecord, data, root) ?? nestedCountView
       )
     }
-    if (Array.isArray(nested.cards) || nested.counts || nested.countView) {
-      return withCountView(
-        nested as DistributorSummaryApi,
-        nestedCountView ?? rootCountView
-      )
+    if (
+      Array.isArray(data.cards) ||
+      data.counts ||
+      data.countView ||
+      data.count_view ||
+      data.customers
+    ) {
+      return withCountView(data as DistributorSummaryApi, nestedCountView)
     }
   }
 
-  // Payload itself is the summary (has cards/counts/countView).
-  if (Array.isArray(root.cards) || root.counts || root.countView) {
+  // Payload itself is the summary.
+  if (
+    Array.isArray(root.cards) ||
+    root.counts ||
+    root.countView ||
+    root.count_view ||
+    root.customers
+  ) {
     return withCountView(root as DistributorSummaryApi, rootCountView)
   }
 
@@ -228,7 +312,7 @@ export function extractDistributorSummary(
 
 /**
  * Map summary KPI cards.
- * Card numbers come only from API `countView` (never from `counts` or `cards[].count`).
+ * Card numbers come only from API `distributorSummary.countView`.
  */
 export function mapDistributorSummaryCards(
   summary: DistributorSummaryApi | null | undefined
@@ -238,7 +322,8 @@ export function mapDistributorSummaryCards(
     if (card?.key) cardsByKey.set(String(card.key), card)
   }
 
-  const countView = summary?.countView ?? {}
+  const countView =
+    normalizeCountView(summary?.countView) ?? ({} as DistributorCountView)
 
   return CARD_ORDER.map((key) => {
     const meta = CARD_META[key]!
@@ -261,11 +346,12 @@ export function mapDistributorSummaryCards(
   })
 }
 
-/** Total customers from `countView.total_customers` only (never `counts`). */
+/** Total customers from `countView.total_customers` only. */
 export function mapDistributorTotalCustomers(
   summary: DistributorSummaryApi | null | undefined
 ): number {
-  return toCount(summary?.countView?.total_customers)
+  const view = normalizeCountView(summary?.countView)
+  return toCount(view?.total_customers)
 }
 
 function toScore(value: unknown): number {

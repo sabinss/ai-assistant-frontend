@@ -1,6 +1,6 @@
 import type { DistributorAction, DistributorCustomer } from "../types"
 import type { InlineActionOp } from "./CustomerInlineActions"
-import CustomerRow from "./CustomerRow"
+import CustomerRow, { CUSTOMER_ROW_GRID_CLASS } from "./CustomerRow"
 
 type CustomerListProps = {
   customers: DistributorCustomer[]
@@ -10,6 +10,9 @@ type CustomerListProps = {
   onInlineAction: (actionId: string, op: InlineActionOp) => void
   onOpenDetails?: (customerId: string) => void
 }
+
+const HEADER_CELL =
+  "text-[11px] font-semibold uppercase tracking-wide text-slate-500"
 
 export default function CustomerList({
   customers,
@@ -29,6 +32,17 @@ export default function CustomerList({
 
   return (
     <>
+      <div
+        className={`${CUSTOMER_ROW_GRID_CLASS} border-b border-slate-100 bg-slate-50/80 px-4 py-3 sm:px-5`}
+        role="row"
+      >
+        <div className={HEADER_CELL}>Customer</div>
+        <div className={HEADER_CELL}>Why this customer needs attention</div>
+        <div className={HEADER_CELL}>Next open action</div>
+        <div className={HEADER_CELL}>Assigned to</div>
+        <div className={HEADER_CELL}>Actions</div>
+      </div>
+
       <div>
         {customers.map((customer) => (
           <CustomerRow
