@@ -25,6 +25,7 @@ import {
   mapDistributorSummaryCards,
   mapDistributorSummaryGroupMemberIds,
   mapDistributorTotalCustomers,
+  resolveCountViewFromApiResponse,
 } from "@/features/dashboard/distributor/mapDistributorSummary"
 import {
   fetchDistributorDashboardCustomerByCompanyId,
@@ -100,14 +101,38 @@ export default function DistributorDashboard() {
         )
 
         const distributorSummary = extractDistributorSummary(apiResponse)
-        const summaryStats = mapDistributorSummaryCards(distributorSummary)
-        const totalFromApi = mapDistributorTotalCustomers(distributorSummary)
+        // Prefer the explicit API countView object for all summary card numbers.
+        const countView = resolveCountViewFromApiResponse(apiResponse)
+        const summaryWithCountView = distributorSummary
+          ? { ...distributorSummary, countView: countView ?? distributorSummary.countView }
+          : countView
+            ? { countView }
+            : null
+        const summaryStats = mapDistributorSummaryCards(
+          summaryWithCountView,
+          countView
+        )
+        const totalFromApi = mapDistributorTotalCustomers(
+          summaryWithCountView,
+          countView
+        )
         const apiCustomers = mapDistributorCustomers(distributorSummary)
         const summaryGroupMemberIds =
           mapDistributorSummaryGroupMemberIds(distributorSummary)
 
         console.log("[DistributorDashboard] countView → cards", {
-          countView: distributorSummary?.countView,
+          rawCountView: (
+            apiResponse as {
+              distributorSummary?: { countView?: unknown }
+              data?: { distributorSummary?: { countView?: unknown } }
+            }
+          )?.distributorSummary?.countView ??
+            (
+              apiResponse as {
+                data?: { distributorSummary?: { countView?: unknown } }
+              }
+            )?.data?.distributorSummary?.countView,
+          resolvedCountView: countView,
           summaryStats: summaryStats.map((s) => ({
             id: s.id,
             label: s.label,
@@ -128,13 +153,13 @@ export default function DistributorDashboard() {
         setData({
           ...workspaceData,
           title: "Customer Dashboard",
-          // Prefer live summary cards + customers from API when present.
+          // Always use countView-mapped cards when countView is present.
           summaryStats:
-            distributorSummary != null
+            countView != null || distributorSummary != null
               ? summaryStats
               : workspaceData.summaryStats,
           totalSystemCustomers:
-            distributorSummary != null && totalFromApi > 0
+            totalFromApi > 0
               ? totalFromApi
               : workspaceData.totalSystemCustomers,
           customers:

@@ -99,16 +99,6 @@ const CARD_ORDER: DistributorSummaryApiCardKey[] = [
   "totalCustomers",
 ]
 
-/** Map internal card keys → `countView` snake_case fields. */
-const COUNT_VIEW_KEY: Record<string, keyof DistributorCountView> = {
-  veryHigh: "very_high",
-  churnRisk: "churn_risk",
-  salesOpportunities: "sales_opportunities",
-  dormant: "dormant",
-  aiAgentAssigned: "ai_agent_assigned",
-  totalCustomers: "total_customers",
-}
-
 const CARD_META: Record<
   string,
   {
@@ -156,9 +146,9 @@ const CARD_META: Record<
   },
 }
 
-function toCount(value: number | null | undefined): number {
-  if (value == null) return 0
-  const n = Number(value)
+function toCount(value: unknown): number {
+  if (value == null || value === "") return 0
+  const n = typeof value === "number" ? value : Number(String(value).trim())
   if (!Number.isFinite(n) || n < 0) return 0
   return Math.floor(n)
 }
@@ -168,63 +158,114 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>
 }
 
+/** Parse countView when API sends an object or a JSON string. */
+function coerceCountViewObject(value: unknown): Record<string, unknown> | null {
+  if (typeof value === "string" && value.trim()) {
+    try {
+      return asRecord(JSON.parse(value))
+    } catch {
+      return null
+    }
+  }
+  return asRecord(value)
+}
+
+/** Only scalar numbers/numeric strings are valid card counts (never arrays/objects). */
+function readNumericCount(raw: unknown): number | undefined {
+  if (raw == null || raw === "") return undefined
+  if (typeof raw === "object") return undefined
+  if (typeof raw === "boolean") return undefined
+  const n = typeof raw === "number" ? raw : Number(String(raw).trim())
+  if (!Number.isFinite(n) || n < 0) return undefined
+  return Math.floor(n)
+}
+
 /** Read a count from countView using snake_case / camelCase / case-insensitive keys. */
 function readCountViewField(
   countView: Record<string, unknown>,
   ...keys: string[]
 ): number | undefined {
+  const entries = Object.entries(countView)
   const lowerKeyMap = new Map(
-    Object.keys(countView).map((k) => [k.toLowerCase(), k] as const)
+    entries.map(([k]) => [k.toLowerCase().replace(/[\s-]/g, "_"), k] as const)
   )
   for (const key of keys) {
-    if (Object.prototype.hasOwnProperty.call(countView, key)) {
-      const raw = countView[key]
-      if (raw == null || raw === "") continue
-      return toCount(raw as number)
-    }
-    const actual = lowerKeyMap.get(key.toLowerCase())
-    if (actual != null) {
-      const raw = countView[actual]
-      if (raw == null || raw === "") continue
-      return toCount(raw as number)
-    }
+    const normalizedKey = key.toLowerCase().replace(/[\s-]/g, "_")
+    const actual =
+      (Object.prototype.hasOwnProperty.call(countView, key) ? key : null) ??
+      lowerKeyMap.get(normalizedKey)
+    if (actual == null) continue
+    const parsed = readNumericCount(countView[actual])
+    if (parsed != null) return parsed
   }
   return undefined
 }
 
-/**
- * Normalize API `countView` / `count_view` into canonical snake_case fields.
- */
-export function normalizeCountView(
-  value: unknown
-): DistributorCountView | undefined {
-  const raw = asRecord(value)
-  if (!raw) return undefined
-
-  const normalized: DistributorCountView = {
-    very_high: readCountViewField(raw, "very_high", "veryHigh"),
-    churn_risk: readCountViewField(raw, "churn_risk", "churnRisk"),
+function readNormalizedCountViewFields(
+  source: Record<string, unknown>
+): DistributorCountView {
+  return {
+    very_high: readCountViewField(
+      source,
+      "very_high",
+      "veryHigh",
+      "veryhigh",
+      "total_need_attention",
+      "totalNeedAttention"
+    ),
+    churn_risk: readCountViewField(source, "churn_risk", "churnRisk"),
     sales_opportunities: readCountViewField(
-      raw,
+      source,
       "sales_opportunities",
       "salesOpportunities"
     ),
-    dormant: readCountViewField(raw, "dormant"),
+    dormant: readCountViewField(source, "dormant"),
     ai_agent_assigned: readCountViewField(
-      raw,
+      source,
       "ai_agent_assigned",
       "aiAgentAssigned"
     ),
     total_customers: readCountViewField(
-      raw,
+      source,
       "total_customers",
       "totalCustomers"
     ),
   }
+}
 
-  // Keep only if at least one field was present.
-  const hasAny = Object.values(normalized).some((v) => v != null)
-  return hasAny ? normalized : undefined
+function countViewHasAny(view: DistributorCountView): boolean {
+  return Object.values(view).some((v) => v != null)
+}
+
+/**
+ * Normalize API `countView` / `count_view` into canonical snake_case fields.
+ * Source: `distributorSummary.countView`
+ *
+ * Total need Attention ← very_high
+ * Churn Risk ← churn_risk
+ * Sales Opportunities ← sales_opportunities
+ * Dormant ← dormant
+ * AI Agent Assigned ← ai_agent_assigned
+ * Total Customers ← total_customers
+ */
+export function normalizeCountView(
+  value: unknown
+): DistributorCountView | undefined {
+  const raw = coerceCountViewObject(value)
+  if (!raw) return undefined
+
+  // Prefer scalars on this object first (avoid diving into unrelated nested `.data`).
+  const direct = readNormalizedCountViewFields(raw)
+  if (countViewHasAny(direct)) return direct
+
+  // Some payloads nest the numbers one level deeper.
+  const nested =
+    coerceCountViewObject(raw.countView) ??
+    coerceCountViewObject(raw.count_view)
+  if (!nested) return undefined
+
+  const fromNested = readNormalizedCountViewFields(nested)
+  return countViewHasAny(fromNested) ? fromNested : undefined
 }
 
 function pickCountViewFrom(
@@ -240,6 +281,29 @@ function pickCountViewFrom(
   return undefined
 }
 
+/**
+ * Walk a payload and return the first object found under a countView-like key.
+ * Does NOT treat groups/customers objects as countView (that caused very_high → 0).
+ */
+function findCountViewDeep(
+  value: unknown,
+  depth = 0
+): DistributorCountView | undefined {
+  if (depth > 6 || value == null) return undefined
+  const record = asRecord(value)
+  if (!record) return undefined
+
+  const fromKnownKeys = pickCountViewFrom(record)
+  if (fromKnownKeys) return fromKnownKeys
+
+  for (const nested of Object.values(record)) {
+    if (!nested || typeof nested !== "object" || Array.isArray(nested)) continue
+    const found = findCountViewDeep(nested, depth + 1)
+    if (found) return found
+  }
+  return undefined
+}
+
 function withCountView(
   summary: DistributorSummaryApi,
   countView?: DistributorCountView
@@ -250,72 +314,103 @@ function withCountView(
   return { ...summary, countView: resolved }
 }
 
-/**
- * Pull `distributorSummary` from the org dashboard API payload.
- * Prefers `distributorSummary.countView` for card numbers.
- */
-export function extractDistributorSummary(
+function findDistributorSummaryRecord(
   response: unknown
-): DistributorSummaryApi | null {
-  if (!response || typeof response !== "object") return null
-  const root = response as Record<string, unknown>
-  const rootCountView = pickCountViewFrom(root)
+): Record<string, unknown> | null {
+  const root = asRecord(response)
+  if (!root) return null
 
-  if (root.distributorSummary && typeof root.distributorSummary === "object") {
-    const summary = root.distributorSummary as DistributorSummaryApi
-    const summaryRecord = asRecord(root.distributorSummary)
-    return withCountView(
-      summary,
-      pickCountViewFrom(summaryRecord, root) ?? rootCountView
-    )
-  }
+  const direct =
+    asRecord(root.distributorSummary) ?? asRecord(root.distributor_summary)
+  if (direct) return direct
 
-  // Some backends wrap under `data`.
   const data = asRecord(root.data)
   if (data) {
-    const nestedCountView = pickCountViewFrom(data, root)
-    if (
-      data.distributorSummary &&
-      typeof data.distributorSummary === "object"
-    ) {
-      const summary = data.distributorSummary as DistributorSummaryApi
-      const summaryRecord = asRecord(data.distributorSummary)
-      return withCountView(
-        summary,
-        pickCountViewFrom(summaryRecord, data, root) ?? nestedCountView
-      )
-    }
-    if (
-      Array.isArray(data.cards) ||
-      data.counts ||
-      data.countView ||
-      data.count_view ||
-      data.customers
-    ) {
-      return withCountView(data as DistributorSummaryApi, nestedCountView)
+    const nested =
+      asRecord(data.distributorSummary) ?? asRecord(data.distributor_summary)
+    if (nested) return nested
+    if (data.customers || data.countView || data.count_view || data.cards) {
+      return data
     }
   }
 
-  // Payload itself is the summary.
-  if (
-    Array.isArray(root.cards) ||
-    root.counts ||
-    root.countView ||
-    root.count_view ||
-    root.customers
-  ) {
-    return withCountView(root as DistributorSummaryApi, rootCountView)
+  if (root.customers || root.countView || root.count_view || root.cards) {
+    return root
   }
 
   return null
 }
 
 /**
- * Map summary KPI cards.
- * Card numbers come only from API `distributorSummary.countView`.
+ * Direct read of countView from the dashboard API payload.
+ * Checks the common locations first, then deep-searches.
+ */
+export function resolveCountViewFromApiResponse(
+  response: unknown
+): DistributorCountView | undefined {
+  const root = asRecord(response)
+  if (!root) return undefined
+
+  const summary =
+    asRecord(root.distributorSummary) ?? asRecord(root.distributor_summary)
+  const data = asRecord(root.data)
+  const nestedSummary =
+    asRecord(data?.distributorSummary) ?? asRecord(data?.distributor_summary)
+
+  // Direct raw object paths (before deep walk) — matches live API shape.
+  const directRaw =
+    summary?.countView ??
+    summary?.count_view ??
+    nestedSummary?.countView ??
+    nestedSummary?.count_view ??
+    data?.countView ??
+    data?.count_view ??
+    root.countView ??
+    root.count_view
+
+  return (
+    normalizeCountView(directRaw) ??
+    pickCountViewFrom(summary, nestedSummary, data, root) ??
+    findCountViewDeep(response)
+  )
+}
+
+/**
+ * Pull `distributorSummary` from the org dashboard API payload.
+ * Card numbers come from `distributorSummary.countView`.
+ */
+export function extractDistributorSummary(
+  response: unknown
+): DistributorSummaryApi | null {
+  if (!response || typeof response !== "object") return null
+
+  const summaryRecord = findDistributorSummaryRecord(response)
+  const countView = resolveCountViewFromApiResponse(response)
+
+  if (summaryRecord) {
+    return withCountView(summaryRecord as DistributorSummaryApi, countView)
+  }
+
+  if (countView) {
+    return { countView }
+  }
+
+  return null
+}
+
+/**
+ * Map summary KPI cards from `countView` only.
+ *
+ * - Total need Attention ← very_high
+ * - Churn Risk ← churn_risk
+ * - Sales Opportunities ← sales_opportunities
+ * - Dormant ← dormant
+ * - AI Agent Assigned ← ai_agent_assigned
+ * - Total Customers ← total_customers
  */
 export function mapDistributorSummaryCards(
-  summary: DistributorSummaryApi | null | undefined
+  summary: DistributorSummaryApi | null | undefined,
+  countViewOverride?: DistributorCountView | null
 ): DistributorSummaryStat[] {
   const cardsByKey = new Map<string, DistributorSummaryApiCard>()
   for (const card of summary?.cards ?? []) {
@@ -323,14 +418,23 @@ export function mapDistributorSummaryCards(
   }
 
   const countView =
-    normalizeCountView(summary?.countView) ?? ({} as DistributorCountView)
+    normalizeCountView(countViewOverride) ??
+    normalizeCountView(summary?.countView) ??
+    ({} as DistributorCountView)
+
+  // Explicit field → card counts (never groups / counts / cards[].count).
+  const countsByCardKey: Record<string, number> = {
+    veryHigh: toCount(countView.very_high),
+    churnRisk: toCount(countView.churn_risk),
+    salesOpportunities: toCount(countView.sales_opportunities),
+    dormant: toCount(countView.dormant),
+    aiAgentAssigned: toCount(countView.ai_agent_assigned),
+    totalCustomers: toCount(countView.total_customers),
+  }
 
   return CARD_ORDER.map((key) => {
     const meta = CARD_META[key]!
     const apiCard = cardsByKey.get(key)
-    const countViewKey = COUNT_VIEW_KEY[key]
-    const countFromView =
-      countViewKey != null ? countView[countViewKey] : undefined
 
     return {
       id: meta.id,
@@ -339,7 +443,7 @@ export function mapDistributorSummaryCards(
         key === "veryHigh"
           ? meta.fallbackLabel
           : apiCard?.label?.trim() || meta.fallbackLabel,
-      count: toCount(countFromView),
+      count: countsByCardKey[key] ?? 0,
       description: meta.description,
       tone: meta.tone,
     }
@@ -348,9 +452,12 @@ export function mapDistributorSummaryCards(
 
 /** Total customers from `countView.total_customers` only. */
 export function mapDistributorTotalCustomers(
-  summary: DistributorSummaryApi | null | undefined
+  summary: DistributorSummaryApi | null | undefined,
+  countViewOverride?: DistributorCountView | null
 ): number {
-  const view = normalizeCountView(summary?.countView)
+  const view =
+    normalizeCountView(countViewOverride) ??
+    normalizeCountView(summary?.countView)
   return toCount(view?.total_customers)
 }
 
