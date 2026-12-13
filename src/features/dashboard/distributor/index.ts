@@ -61,6 +61,8 @@ export {
   mapDistributorSummaryCards,
   mapDistributorSummaryGroupMemberIds,
   mapDistributorTotalCustomers,
+  normalizeCountView,
+  resolveCountViewFromApiResponse,
 } from "./mapDistributorSummary"
 export type {
   DistributorCountView,
