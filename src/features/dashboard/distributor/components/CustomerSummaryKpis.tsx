@@ -15,6 +15,15 @@ export default function CustomerSummaryKpis({
   activeGroupId,
   onGroupChange,
 }: CustomerSummaryKpisProps) {
+  console.log(
+    "[CustomerSummaryKpis] displayed card counts",
+    stats.map((stat) => ({
+      id: stat.id,
+      label: stat.label,
+      count: stat.count,
+    }))
+  )
+
   return (
     <div>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
