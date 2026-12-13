@@ -119,11 +119,15 @@ export default function CustomerWorkspaceDashboard({
     }
 
     // Very High / High / Normal counts from ALL API customers (not card-filtered).
+    // Missing scores are skipped (not counted in Normal).
     const counts = { very_high: 0, high: 0, normal: 0 }
     for (const customer of data.customers) {
-      counts[
-        resolveChipPriorityForGroup(customer, activeGroupId, veryHighIds)
-      ]++
+      const band = resolveChipPriorityForGroup(
+        customer,
+        activeGroupId,
+        veryHighIds
+      )
+      if (band) counts[band]++
     }
     return [
       { id: "very_high" as const, label: "Very High", count: counts.very_high },
@@ -157,7 +161,9 @@ export default function CustomerWorkspaceDashboard({
       const order: DistributorPriorityId[] = ["very_high", "high", "normal"]
       const pa = resolveChipPriorityForGroup(a, activeGroupId, veryHighIds)
       const pb = resolveChipPriorityForGroup(b, activeGroupId, veryHighIds)
-      const priorityDelta = order.indexOf(pa) - order.indexOf(pb)
+      const ia = pa ? order.indexOf(pa) : order.length
+      const ib = pb ? order.indexOf(pb) : order.length
+      const priorityDelta = ia - ib
       if (priorityDelta) return priorityDelta
       return (
         Math.max(b.churnScore, b.opportunityScore) -

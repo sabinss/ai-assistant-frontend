@@ -79,11 +79,15 @@ export type DistributorCustomer = {
   daysSinceOrder: number
   usualCycleDays: number
   churnScore: number
+  /** True when API sent `churn_score` (including explicit 0). */
+  churnScorePresent?: boolean
   /**
    * From API `opportunity_score` — used for summary-card / chip filter rules
    * (backend buckets such as 75 / 100).
    */
   opportunityScore: number
+  /** True when API sent `opportunity_score` (including explicit 0). */
+  opportunityScorePresent?: boolean
   /**
    * Continuous opportunity value for UI when API also sends
    * `expansion_opp_score` / `opp_score` (same pattern as other dashboards).

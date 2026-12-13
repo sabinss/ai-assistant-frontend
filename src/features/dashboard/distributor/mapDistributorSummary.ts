@@ -541,8 +541,15 @@ function mapApiCustomerRow(
   const companyId = String(row.company_id ?? "").trim()
   const id = companyId || `api-customer-${index}`
   const raw = row as Record<string, unknown>
-  const opportunityScore =
-    pickScore(raw, ["opportunity_score", "opportunityScore"]) ?? 0
+  const opportunityScoreRaw = pickScore(raw, [
+    "opportunity_score",
+    "opportunityScore",
+  ])
+  const churnScoreRaw = pickScore(raw, [
+    "churn_score",
+    "churnScore",
+    "churn_risk_score",
+  ])
   const opportunityScoreDisplay = pickOpportunityDisplayScore(raw)
 
   return {
@@ -562,9 +569,10 @@ function mapApiCustomerRow(
     yearGrowthPct: null,
     daysSinceOrder: toCount(row.last_purchase_days),
     usualCycleDays: 0,
-    churnScore:
-      pickScore(raw, ["churn_score", "churnScore", "churn_risk_score"]) ?? 0,
-    opportunityScore,
+    churnScore: churnScoreRaw ?? 0,
+    churnScorePresent: churnScoreRaw != null,
+    opportunityScore: opportunityScoreRaw ?? 0,
+    opportunityScorePresent: opportunityScoreRaw != null,
     opportunityScoreDisplay,
     sentimentScore:
       pickScore(raw, ["sentiment_score", "sentimentScore"]) ?? 0,
