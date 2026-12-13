@@ -38,3 +38,29 @@ export async function fetchDistributorDashboardCustomerByCompanyId(
   })
   return data
 }
+
+export type DistributorCustomerStatusUpdate = "Complete" | "Reject"
+
+/**
+ * POST `/organization/dashboard/data/distributor/status`
+ * Mark a distributor customer row Complete or Reject.
+ */
+export async function updateDistributorCustomerStatus(
+  accessToken: string,
+  params: {
+    companyId: string
+    customerStatus: DistributorCustomerStatusUpdate
+  }
+): Promise<unknown> {
+  const { data } = await http.post(
+    "/organization/dashboard/data/distributor/status",
+    {
+      company_id: params.companyId,
+      customer_status: params.customerStatus,
+    },
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  )
+  return data
+}

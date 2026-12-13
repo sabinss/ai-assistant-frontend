@@ -10,7 +10,6 @@ import {
   fetchDistributorAiPerformanceData,
   // fetchDistributorCommunicationData,
   fetchDistributorDashboardData,
-  updateDistributorAction,
   type DistributorAiPerformanceData,
   // type DistributorCommunicationData,
   type DistributorCustomerDetail,
@@ -30,9 +29,11 @@ import {
 import {
   fetchDistributorDashboardCustomerByCompanyId,
   fetchOrganizationDashboardData,
+  updateDistributorCustomerStatus,
 } from "@/features/dashboard/api/dashboardData"
 import { DISTRIBUTOR_DASHBOARD_API_INDUSTRY } from "@/features/dashboard/resolveDashboardKind"
 import useAuth from "@/store/user"
+import { toast } from "react-toastify"
 
 /**
  * Distributor industry dashboard.
@@ -182,48 +183,45 @@ export default function DistributorDashboard() {
 
   const handleInlineAction = useCallback(
     async (actionId: string, op: InlineActionOp) => {
+      if (op !== "complete" && op !== "reject") return
+      if (!access_token) {
+        toast.error("Sign-in is required to update status")
+        return
+      }
+      if (!actionId) {
+        toast.error("Company id is missing")
+        return
+      }
+
+      const customerStatus = op === "complete" ? "Complete" : "Reject"
       setBusyActionId(actionId)
       try {
-        const nextStatus =
-          op === "complete"
-            ? "Completed"
-            : op === "reject"
-              ? "Rejected"
-              : op === "snooze"
-                ? "Snoozed"
-                : "Pending"
-
-        const updated = await updateDistributorAction(
-          {
-            actionId,
-            status: nextStatus,
-            due: op === "snooze" ? "Tomorrow" : undefined,
-          },
-          access_token
-        )
-        // Keep API-driven summary + customers; only refresh mock actions if used.
-        setData((prev) =>
-          prev
-            ? {
-                ...updated,
-                summaryStats: prev.summaryStats,
-                totalSystemCustomers: prev.totalSystemCustomers,
-                customers: prev.customers,
-                summaryGroupMemberIds: prev.summaryGroupMemberIds,
-                listNote: prev.listNote,
-                actions:
-                  prev.customers !== updated.customers
-                    ? prev.actions
-                    : updated.actions,
-              }
-            : updated
+        await updateDistributorCustomerStatus(access_token, {
+          companyId: actionId,
+          customerStatus,
+        })
+        toast.success(
+          customerStatus === "Complete"
+            ? "Marked as Complete"
+            : "Marked as Reject"
         )
 
         if (selectedCustomerId) {
           await refreshCustomerDetail(selectedCustomerId)
         }
-      } catch (err) {
-        console.error("[DistributorDashboard] Action update failed", err)
+      } catch (err: unknown) {
+        console.error("[DistributorDashboard] Status update failed", err)
+        const message =
+          err &&
+          typeof err === "object" &&
+          "response" in err &&
+          (err as { response?: { data?: { message?: string } } }).response?.data
+            ?.message
+        toast.error(
+          typeof message === "string" && message.trim()
+            ? message
+            : `Failed to mark as ${customerStatus}`
+        )
       } finally {
         setBusyActionId(null)
       }

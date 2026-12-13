@@ -63,6 +63,7 @@ export {
   mapDistributorTotalCustomers,
 } from "./mapDistributorSummary"
 export type {
+  DistributorCountView,
   DistributorSummaryApi,
   DistributorSummaryApiCard,
   DistributorSummaryApiCustomer,
