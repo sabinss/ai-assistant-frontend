@@ -179,12 +179,12 @@ export default function AiAgentPerformance({ data }: AiAgentPerformanceProps) {
           items={summary.actionTypes}
         />
       </div>
-
+      {/* 
       <p className="mt-4 text-xs text-slate-500">
         Demo data as of {data.asOfLabel}. All periods are to date; weeks start
         on Monday. Historical records and customer-level revenue attribution are
         synthetic — replace the mock API with live analytics when ready.
-      </p>
+      </p> */}
     </div>
   )
 }
