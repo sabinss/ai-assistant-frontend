@@ -158,16 +158,29 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>
 }
 
-/** Parse countView when API sends an object or a JSON string. */
+/**
+ * Parse countView when API sends:
+ * - an object `{ very_high, ... }`
+ * - an array `[{ very_high, ... }]`  ← live API uses countView[0]
+ * - a JSON string of either
+ */
 function coerceCountViewObject(value: unknown): Record<string, unknown> | null {
-  if (typeof value === "string" && value.trim()) {
+  let current: unknown = value
+
+  if (typeof current === "string" && current.trim()) {
     try {
-      return asRecord(JSON.parse(value))
+      current = JSON.parse(current)
     } catch {
       return null
     }
   }
-  return asRecord(value)
+
+  // API shape: distributorSummary.countView[0]
+  if (Array.isArray(current)) {
+    current = current[0]
+  }
+
+  return asRecord(current)
 }
 
 /** Only scalar numbers/numeric strings are valid card counts (never arrays/objects). */
@@ -239,7 +252,7 @@ function countViewHasAny(view: DistributorCountView): boolean {
 
 /**
  * Normalize API `countView` / `count_view` into canonical snake_case fields.
- * Source: `distributorSummary.countView`
+ * Source: `distributorSummary.countView[0]` (array) or `countView` (object).
  *
  * Total need Attention ← very_high
  * Churn Risk ← churn_risk

@@ -120,18 +120,14 @@ export default function DistributorDashboard() {
         const summaryGroupMemberIds =
           mapDistributorSummaryGroupMemberIds(distributorSummary)
 
+        const rawCountView = (
+          apiResponse as {
+            distributorSummary?: { countView?: unknown }
+          }
+        )?.distributorSummary?.countView
         console.log("[DistributorDashboard] countView → cards", {
-          rawCountView: (
-            apiResponse as {
-              distributorSummary?: { countView?: unknown }
-              data?: { distributorSummary?: { countView?: unknown } }
-            }
-          )?.distributorSummary?.countView ??
-            (
-              apiResponse as {
-                data?: { distributorSummary?: { countView?: unknown } }
-              }
-            )?.data?.distributorSummary?.countView,
+          rawCountView,
+          countView0: Array.isArray(rawCountView) ? rawCountView[0] : rawCountView,
           resolvedCountView: countView,
           summaryStats: summaryStats.map((s) => ({
             id: s.id,
