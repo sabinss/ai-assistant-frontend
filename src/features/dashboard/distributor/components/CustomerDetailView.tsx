@@ -130,10 +130,11 @@ export default function CustomerDetailView({
     }
   }, [access_token, companyId])
 
+  // Prefetch texts + emails as soon as customer detail opens (same APIs as Activity).
   useEffect(() => {
-    if (activeTab === "texts") void loadTexts()
-    if (activeTab === "emails") void loadEmails()
-  }, [activeTab, loadEmails, loadTexts])
+    void loadTexts()
+    void loadEmails()
+  }, [loadEmails, loadTexts])
 
   const tabs = useMemo(
     () => [
