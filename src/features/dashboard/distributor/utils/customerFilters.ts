@@ -63,34 +63,49 @@ export function resolveCustomerPriority(
 }
 
 /**
- * Score bands for Churn Risk / Sales Opportunities chips:
- * - Normal → score < 70
- * - High → score 70–90 (inclusive)
- * - Very High → score > 90
+ * Score bands for Churn Risk / Sales Opportunities chips (inclusive):
+ * - Normal → score has a value AND score < 70
+ * - High → 70 ≤ score ≤ 90
+ * - Very High → score > 90 (includes 100)
+ * Returns null when score is missing so it is not counted in any chip.
  */
-export function resolveScoreBandPriority(score: number): DistributorPriorityId {
+export function resolveScoreBandPriority(
+  score: number | null | undefined,
+  hasValue = true
+): DistributorPriorityId | null {
+  if (!hasValue || score == null || score === "") return null
   const n = Number(score)
-  if (!Number.isFinite(n) || n < 70) return "normal"
-  if (n <= 90) return "high"
+  if (!Number.isFinite(n)) return null
+  if (n < 70) return "normal"
+  if (n >= 70 && n <= 90) return "high"
+  // n > 90 (100 included)
   return "very_high"
 }
 
 /**
  * Chip priority for the active summary card.
- * - Churn Risk → bands on churn_score
- * - Sales Opportunities → bands on opportunity_score
+ * - Churn Risk → bands on churn_score (only when API sent a value)
+ * - Sales Opportunities → bands on opportunity_score (only when API sent a value)
  * - Otherwise → default resolveCustomerPriority
  */
 export function resolveChipPriorityForGroup(
   customer: DistributorCustomer,
   groupId: DistributorSummaryGroupId,
   veryHighIds?: ReadonlySet<string> | null
-): DistributorPriorityId {
+): DistributorPriorityId | null {
   if (groupId === "risk") {
-    return resolveScoreBandPriority(Number(customer.churnScore))
+    // Only when churn_score was present on the API row (false = missing).
+    return resolveScoreBandPriority(
+      customer.churnScore,
+      customer.churnScorePresent ?? true
+    )
   }
   if (groupId === "opp") {
-    return resolveScoreBandPriority(Number(customer.opportunityScore))
+    // Only when opportunity_score was present on the API row (false = missing).
+    return resolveScoreBandPriority(
+      customer.opportunityScore,
+      customer.opportunityScorePresent ?? true
+    )
   }
   return resolveCustomerPriority(customer, veryHighIds)
 }
