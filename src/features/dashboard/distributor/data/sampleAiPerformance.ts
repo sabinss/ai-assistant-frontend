@@ -232,6 +232,21 @@ const PERIODS: DistributorAiPeriod[] = [
 
 const daily = buildDaily()
 
+/** Fixed demo KPIs when "This Week" is selected. */
+const THIS_WEEK_KPI_OVERRIDE: Pick<
+  DistributorAiPeriodSummary,
+  | "revenueCents"
+  | "revenueCustomerCount"
+  | "opportunities"
+  | "actionsCompleted"
+> = {
+  // formatAiMoney divides by 100 → $20,000
+  revenueCents: 2_000_000,
+  revenueCustomerCount: 10,
+  opportunities: 21,
+  actionsCompleted: 100,
+}
+
 /**
  * AI Agent Performance payload (synthetic, matches HTML demo generator).
  * Replace via mock API → real analytics endpoint later.
@@ -242,5 +257,12 @@ export const sampleAiPerformanceData: DistributorAiPerformanceData = {
   orgName: sampleCustomerWorkspaceData.orgName,
   updatedLabel: sampleCustomerWorkspaceData.updatedLabel,
   asOfLabel: formatAiDate(AI_AS_OF),
-  periods: PERIODS.map((period) => summarize(period, daily)),
+  periods: PERIODS.map((period) => {
+    const summary = summarize(period, daily)
+    if (period !== "This Week") return summary
+    return {
+      ...summary,
+      ...THIS_WEEK_KPI_OVERRIDE,
+    }
+  }),
 }
