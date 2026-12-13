@@ -46,8 +46,11 @@ export type DistributorSummaryStat = {
   tone: DistributorSummaryTone
 }
 
+/** Priority chip id; `"all"` means no priority filter. */
+export type DistributorPriorityFilterId = DistributorPriorityId | "all"
+
 export type DistributorPriorityFilter = {
-  id: DistributorPriorityId
+  id: DistributorPriorityFilterId
   label: string
   count: number
 }

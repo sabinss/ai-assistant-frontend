@@ -43,7 +43,8 @@ export function isBackendDormant(customer: DistributorCustomer): boolean {
 }
 
 /**
- * Priority buckets used by the Very High / High / Normal chips.
+ * Priority buckets used by the Very High / High / Normal chips
+ * (Total Customers / default list).
  * - Very High → opportunity score >= 80
  * - High → churn 100/75, or dormant / last purchase > 90 days
  * - Normal → everyone else
@@ -59,6 +60,49 @@ export function resolveCustomerPriority(
     return "high"
   }
   return "normal"
+}
+
+/**
+ * Score bands for Churn Risk / Sales Opportunities chips:
+ * - Normal → score < 70
+ * - High → score 70–90 (inclusive)
+ * - Very High → score > 90
+ */
+export function resolveScoreBandPriority(score: number): DistributorPriorityId {
+  const n = Number(score)
+  if (!Number.isFinite(n) || n < 70) return "normal"
+  if (n <= 90) return "high"
+  return "very_high"
+}
+
+/**
+ * Chip priority for the active summary card.
+ * - Churn Risk → bands on churn_score
+ * - Sales Opportunities → bands on opportunity_score
+ * - Otherwise → default resolveCustomerPriority
+ */
+export function resolveChipPriorityForGroup(
+  customer: DistributorCustomer,
+  groupId: DistributorSummaryGroupId,
+  veryHighIds?: ReadonlySet<string> | null
+): DistributorPriorityId {
+  if (groupId === "risk") {
+    return resolveScoreBandPriority(Number(customer.churnScore))
+  }
+  if (groupId === "opp") {
+    return resolveScoreBandPriority(Number(customer.opportunityScore))
+  }
+  return resolveCustomerPriority(customer, veryHighIds)
+}
+
+/**
+ * Very High / High / Normal chips only for Churn Risk and Sales Opportunities
+ * (and Total Customers). Other cards show All only.
+ */
+export function shouldShowPriorityScoreChips(
+  groupId: DistributorSummaryGroupId
+): boolean {
+  return groupId === "risk" || groupId === "opp" || groupId === "all"
 }
 
 /**

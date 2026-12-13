@@ -11,7 +11,9 @@ import type {
 import {
   matchesCustomerSearch,
   matchesSummaryGroup,
+  resolveChipPriorityForGroup,
   resolveCustomerPriority,
+  shouldShowPriorityScoreChips,
 } from "../utils/customerFilters"
 import type { InlineActionOp } from "./CustomerInlineActions"
 import CustomerList from "./CustomerList"
@@ -102,23 +104,44 @@ export default function CustomerWorkspaceDashboard({
     veryHighIds,
   ])
 
+  const showScoreChips = shouldShowPriorityScoreChips(activeGroupId)
+
   const priorityFilters = useMemo(() => {
+    // Total need Attention / Dormant / AI Agent Assigned → All only.
+    if (!showScoreChips) {
+      return [
+        {
+          id: "all" as const,
+          label: "All",
+          count: baseFilteredCustomers.length,
+        },
+      ]
+    }
+
+    // Churn Risk / Sales Opportunities (and Total Customers):
+    // band counts from churn_score or opportunity_score.
     const counts = { very_high: 0, high: 0, normal: 0 }
     for (const customer of baseFilteredCustomers) {
-      counts[resolveCustomerPriority(customer, veryHighIds)]++
+      counts[
+        resolveChipPriorityForGroup(customer, activeGroupId, veryHighIds)
+      ]++
     }
     return [
       { id: "very_high" as const, label: "Very High", count: counts.very_high },
       { id: "high" as const, label: "High", count: counts.high },
       { id: "normal" as const, label: "Normal", count: counts.normal },
     ]
-  }, [baseFilteredCustomers, veryHighIds])
+  }, [baseFilteredCustomers, veryHighIds, activeGroupId, showScoreChips])
 
   const visibleCustomers = useMemo(() => {
     const filtered = activePriorityId
       ? baseFilteredCustomers.filter(
           (customer) =>
-            resolveCustomerPriority(customer, veryHighIds) === activePriorityId
+            resolveChipPriorityForGroup(
+              customer,
+              activeGroupId,
+              veryHighIds
+            ) === activePriorityId
         )
       : baseFilteredCustomers
 
@@ -127,8 +150,8 @@ export default function CustomerWorkspaceDashboard({
         Number(openCustomerIds.has(b.id)) - Number(openCustomerIds.has(a.id))
       if (openDelta) return openDelta
       const order: DistributorPriorityId[] = ["very_high", "high", "normal"]
-      const pa = resolveCustomerPriority(a, veryHighIds)
-      const pb = resolveCustomerPriority(b, veryHighIds)
+      const pa = resolveChipPriorityForGroup(a, activeGroupId, veryHighIds)
+      const pb = resolveChipPriorityForGroup(b, activeGroupId, veryHighIds)
       const priorityDelta = order.indexOf(pa) - order.indexOf(pb)
       if (priorityDelta) return priorityDelta
       return (
@@ -136,7 +159,13 @@ export default function CustomerWorkspaceDashboard({
         Math.max(a.churnScore, a.opportunityScore)
       )
     })
-  }, [baseFilteredCustomers, activePriorityId, openCustomerIds, veryHighIds])
+  }, [
+    baseFilteredCustomers,
+    activePriorityId,
+    openCustomerIds,
+    veryHighIds,
+    activeGroupId,
+  ])
 
   const footerLabel = `Showing ${visibleCustomers.length} of ${data.customers.length} customers · ${data.totalSystemCustomers.toLocaleString("en-US")} total system customers`
 
