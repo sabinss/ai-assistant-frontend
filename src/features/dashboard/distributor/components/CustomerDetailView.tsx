@@ -1,6 +1,18 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  fetchActivityCompanyById,
+  fetchActivityEmailById,
+} from "@/features/activity/api/activityApi"
+import EmailMessageCard from "@/features/activity/components/EmailMessageCard"
+import MessageThread from "@/features/activity/components/MessageThread"
+import { mapActivityMessagesToThread } from "@/features/activity/mapActivityMessages"
+import type {
+  ActivityEmailDetail,
+  ThreadMessage,
+} from "@/features/activity/types"
+import useAuth from "@/store/user"
 import type {
   DistributorCustomerDetail,
   DistributorCustomerDetailTab,
@@ -28,8 +40,100 @@ export default function CustomerDetailView({
   backLabel,
   onInlineAction,
 }: CustomerDetailViewProps) {
+  const { access_token } = useAuth()
   const [activeTab, setActiveTab] =
     useState<DistributorCustomerDetailTab>("details")
+  const [textMessages, setTextMessages] = useState<ThreadMessage[]>([])
+  const [textsLoading, setTextsLoading] = useState(false)
+  const [textsError, setTextsError] = useState<string | null>(null)
+  const [emails, setEmails] = useState<ActivityEmailDetail[]>([])
+  const [emailsLoading, setEmailsLoading] = useState(false)
+  const [emailsError, setEmailsError] = useState<string | null>(null)
+
+  const companyId = detail.customer.id
+
+  const loadTexts = useCallback(async () => {
+    if (!companyId) {
+      setTextMessages([])
+      setTextsError("Company id is missing")
+      return
+    }
+    if (!access_token) {
+      setTextMessages([])
+      setTextsError("Sign-in is required to load texts")
+      return
+    }
+
+    try {
+      setTextsLoading(true)
+      setTextsError(null)
+      // Same as Activity: GET /activity/company/:companyId
+      const messages = await fetchActivityCompanyById(companyId, access_token)
+      console.log(
+        "[DistributorCustomerDetail] /activity/company/:companyId",
+        { company_id: companyId, messages }
+      )
+      setTextMessages(
+        mapActivityMessagesToThread(
+          messages,
+          detail.customer.companyName || detail.customer.primaryContact
+        )
+      )
+    } catch (err) {
+      console.error(
+        "[DistributorCustomerDetail] Failed to load texts",
+        err
+      )
+      setTextMessages([])
+      setTextsError("Failed to load text messages")
+    } finally {
+      setTextsLoading(false)
+    }
+  }, [
+    access_token,
+    companyId,
+    detail.customer.companyName,
+    detail.customer.primaryContact,
+  ])
+
+  const loadEmails = useCallback(async () => {
+    if (!companyId) {
+      setEmails([])
+      setEmailsError("Company id is missing")
+      return
+    }
+    if (!access_token) {
+      setEmails([])
+      setEmailsError("Sign-in is required to load emails")
+      return
+    }
+
+    try {
+      setEmailsLoading(true)
+      setEmailsError(null)
+      // Same as Activity: GET /activity/email/:companyId
+      const data = await fetchActivityEmailById(companyId, access_token)
+      console.log(
+        "[DistributorCustomerDetail] /activity/email/:companyId",
+        { company_id: companyId, emails: data }
+      )
+      setEmails(data)
+    } catch (err) {
+      console.error(
+        "[DistributorCustomerDetail] Failed to load emails",
+        err
+      )
+      setEmails([])
+      setEmailsError("Failed to load emails")
+    } finally {
+      setEmailsLoading(false)
+    }
+  }, [access_token, companyId])
+
+  useEffect(() => {
+    if (activeTab === "texts") void loadTexts()
+    if (activeTab === "emails") void loadEmails()
+  }, [activeTab, loadEmails, loadTexts])
 
   const tabs = useMemo(
     () => [
@@ -47,7 +151,7 @@ export default function CustomerDetailView({
       {
         id: "texts" as const,
         label: "Texts",
-        count: detail.messages.texts.length,
+        count: textMessages.length,
       },
       {
         id: "calls" as const,
@@ -57,7 +161,7 @@ export default function CustomerDetailView({
       {
         id: "emails" as const,
         label: "Emails",
-        count: detail.messages.emails.length,
+        count: emails.length,
       },
       {
         id: "whatsapp" as const,
@@ -65,7 +169,7 @@ export default function CustomerDetailView({
         count: detail.messages.whatsapp.length,
       },
     ],
-    [detail]
+    [detail, emails.length, textMessages.length]
   )
 
   return (
@@ -89,11 +193,7 @@ export default function CustomerDetailView({
         {activeTab === "details" ? (
           <CustomerDetailDetailsTab
             detail={detail}
-            onOpenConversation={() =>
-              setActiveTab(
-                detail.customer.id === "cust_sunrise" ? "texts" : "emails"
-              )
-            }
+            onOpenConversation={() => setActiveTab("texts")}
           />
         ) : null}
 
@@ -114,13 +214,31 @@ export default function CustomerDetailView({
         ) : null}
 
         {activeTab === "texts" ? (
-          <CustomerDetailConversationTab
-            channel="texts"
-            contactName={detail.customer.primaryContact}
-            companyName={detail.customer.companyName}
-            messages={detail.messages.texts}
-            calls={detail.messages.calls}
-          />
+          <section className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-100 px-4 py-4 sm:px-5">
+              <h2 className="text-base font-semibold text-slate-900">
+                Text messages
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Conversation with {detail.customer.primaryContact} ·{" "}
+                {detail.customer.companyName}
+              </p>
+            </div>
+            {textsError ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center">
+                <p className="text-sm text-rose-600">{textsError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadTexts()}
+                  className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <MessageThread messages={textMessages} loading={textsLoading} />
+            )}
+          </section>
         ) : null}
 
         {activeTab === "calls" ? (
@@ -134,13 +252,40 @@ export default function CustomerDetailView({
         ) : null}
 
         {activeTab === "emails" ? (
-          <CustomerDetailConversationTab
-            channel="emails"
-            contactName={detail.customer.primaryContact}
-            companyName={detail.customer.companyName}
-            messages={detail.messages.emails}
-            calls={detail.messages.calls}
-          />
+          <section className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-100 px-4 py-4 sm:px-5">
+              <h2 className="text-base font-semibold text-slate-900">Emails</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Email thread for {detail.customer.companyName}
+              </p>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+              {emailsError ? (
+                <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                  <p className="text-sm text-rose-600">{emailsError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void loadEmails()}
+                    className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : emailsLoading ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  Loading emails…
+                </p>
+              ) : emails.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  No emails found
+                </p>
+              ) : (
+                emails.map((emailItem) => (
+                  <EmailMessageCard key={emailItem.id} email={emailItem} />
+                ))
+              )}
+            </div>
+          </section>
         ) : null}
 
         {activeTab === "whatsapp" ? (
