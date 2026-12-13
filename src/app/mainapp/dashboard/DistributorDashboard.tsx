@@ -106,6 +106,14 @@ export default function DistributorDashboard() {
         const summaryGroupMemberIds =
           mapDistributorSummaryGroupMemberIds(distributorSummary)
 
+        console.log("[DistributorDashboard] countView → cards", {
+          countView: distributorSummary?.countView,
+          summaryStats: summaryStats.map((s) => ({
+            id: s.id,
+            label: s.label,
+            count: s.count,
+          })),
+        })
         console.log(
           "[DistributorDashboard] mapped customer scores (first 5)",
           apiCustomers.slice(0, 5).map((c) => ({

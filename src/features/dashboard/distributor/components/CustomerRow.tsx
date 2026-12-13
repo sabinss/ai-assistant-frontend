@@ -11,6 +11,9 @@ import CustomerInlineActions, {
 } from "./CustomerInlineActions"
 import CustomerPill from "./CustomerPill"
 
+export const CUSTOMER_ROW_GRID_CLASS =
+  "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,0.9fr)] lg:items-start lg:gap-4"
+
 const PRIORITY_LABEL = {
   very_high: "Very High",
   high: "High",
@@ -58,7 +61,9 @@ export default function CustomerRow({
   const hasNextOpenAction = Boolean(actionDetail) || Boolean(next)
 
   return (
-    <article className="grid grid-cols-1 gap-4 border-b border-slate-100 px-4 py-5 last:border-b-0 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,0.9fr)] lg:items-start lg:gap-4 lg:px-5">
+    <article
+      className={`${CUSTOMER_ROW_GRID_CLASS} border-b border-slate-100 px-4 py-5 last:border-b-0 lg:px-5`}
+    >
       <div className="min-w-0">
         <button
           type="button"
@@ -101,18 +106,11 @@ export default function CustomerRow({
 
       <div className="min-w-0">
         {hasWhy ? (
-          <>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Why this customer needs attention
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-700">
-              {customer.whyAttention}
-            </p>
-          </>
-        ) : (
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Purchase activity
+          <p className="text-sm leading-relaxed text-slate-700">
+            {customer.whyAttention}
           </p>
+        ) : (
+          <p className="text-sm font-medium text-slate-500">Purchase activity</p>
         )}
         <p className={`${hasWhy ? "mt-2" : "mt-1"} text-sm text-slate-700`}>
           Last order {customer.daysSinceOrder} days ago
@@ -138,12 +136,9 @@ export default function CustomerRow({
       </div>
 
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          Next open action
-        </p>
         {hasNextOpenAction ? (
           <>
-            <p className="mt-1 text-sm font-semibold text-slate-900">
+            <p className="text-sm font-semibold text-slate-900">
               {actionDetail || next?.title}
             </p>
             {!actionDetail && next?.reason ? (
@@ -164,17 +159,12 @@ export default function CustomerRow({
             ) : null}
           </>
         ) : (
-          <p className="mt-1 text-sm font-medium text-slate-500">
-            No open actions
-          </p>
+          <p className="text-sm font-medium text-slate-500">No open actions</p>
         )}
       </div>
 
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          Assigned to
-        </p>
-        <p className="mt-1 text-sm font-semibold text-slate-900">
+        <p className="text-sm font-semibold text-slate-900">
           {customer.assignedTo}
         </p>
         {next && next.assignedTo !== customer.assignedTo ? (
