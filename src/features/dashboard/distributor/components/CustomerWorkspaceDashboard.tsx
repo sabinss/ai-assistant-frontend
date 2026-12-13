@@ -118,10 +118,9 @@ export default function CustomerWorkspaceDashboard({
       ]
     }
 
-    // Churn Risk / Sales Opportunities (and Total Customers):
-    // band counts from churn_score or opportunity_score.
+    // Very High / High / Normal counts from ALL API customers (not card-filtered).
     const counts = { very_high: 0, high: 0, normal: 0 }
-    for (const customer of baseFilteredCustomers) {
+    for (const customer of data.customers) {
       counts[
         resolveChipPriorityForGroup(customer, activeGroupId, veryHighIds)
       ]++
@@ -131,7 +130,13 @@ export default function CustomerWorkspaceDashboard({
       { id: "high" as const, label: "High", count: counts.high },
       { id: "normal" as const, label: "Normal", count: counts.normal },
     ]
-  }, [baseFilteredCustomers, veryHighIds, activeGroupId, showScoreChips])
+  }, [
+    baseFilteredCustomers.length,
+    data.customers,
+    veryHighIds,
+    activeGroupId,
+    showScoreChips,
+  ])
 
   const visibleCustomers = useMemo(() => {
     const filtered = activePriorityId
