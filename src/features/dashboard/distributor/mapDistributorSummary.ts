@@ -78,6 +78,8 @@ export type DistributorSummaryApiCustomer = {
   opp_score?: number
   sentiment_score?: number
   action_detail?: string
+  /** Comma-separated labels, e.g. "Cross-Sell, Slowing Customer, …". */
+  category?: string
   [key: string]: unknown
 }
 
@@ -534,6 +536,25 @@ function mapCustomerStatus(
   return "Active"
 }
 
+/** Split API `category` ("A, B, C") into trimmed unique tags. */
+function parseCategoryTags(value: unknown): string[] {
+  if (value == null) return []
+  const raw = Array.isArray(value)
+    ? value.map((v) => String(v ?? "").trim())
+    : String(value).split(",")
+  const seen = new Set<string>()
+  const tags: string[] = []
+  for (const part of raw) {
+    const tag = part.trim()
+    if (!tag) continue
+    const key = tag.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    tags.push(tag)
+  }
+  return tags
+}
+
 function mapApiCustomerRow(
   row: DistributorSummaryApiCustomer,
   index = 0
@@ -582,6 +603,7 @@ function mapApiCustomerRow(
     attentionReason: "",
     recentActivity: [],
     actionDetail: String(row.action_detail ?? "").trim() || undefined,
+    categories: parseCategoryTags(row.category ?? raw.categories),
   }
 }
 

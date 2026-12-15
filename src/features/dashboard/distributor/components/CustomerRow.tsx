@@ -20,6 +20,31 @@ const PRIORITY_LABEL = {
   normal: "Normal",
 } as const
 
+/** Soft tone for API category tags under the score row. */
+function categoryPillTone(
+  tag: string
+): "default" | "danger" | "warning" | "success" {
+  const t = tag.toLowerCase()
+  if (
+    t.includes("slowing") ||
+    t.includes("churn") ||
+    t.includes("at risk") ||
+    t.includes("dormant")
+  ) {
+    return "warning"
+  }
+  if (
+    t.includes("cross-sell") ||
+    t.includes("upsell") ||
+    t.includes("opportunity") ||
+    t.includes("repeat") ||
+    t.includes("replenishment")
+  ) {
+    return "success"
+  }
+  return "default"
+}
+
 type CustomerRowProps = {
   customer: DistributorCustomer
   actions: DistributorAction[]
@@ -102,6 +127,17 @@ export default function CustomerRow({
             Sentiment {customer.sentimentScore}
           </span>
         </div>
+        {customer.categories && customer.categories.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {customer.categories.map((tag) => (
+              <CustomerPill
+                key={tag}
+                label={tag}
+                tone={categoryPillTone(tag)}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="min-w-0">

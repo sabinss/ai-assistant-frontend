@@ -108,6 +108,11 @@ export type DistributorCustomer = {
   tenantId?: string
   /** From API `action_detail` — shown in the Next Open Action column. */
   actionDetail?: string
+  /**
+   * From API `category` — comma-separated labels split into tags
+   * (shown below Churn / Opp / Sentiment on the list row).
+   */
+  categories?: string[]
 }
 
 export type DistributorCustomerWorkspaceData = {
