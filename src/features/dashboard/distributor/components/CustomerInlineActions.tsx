@@ -1,3 +1,4 @@
+import { isPendingActionStatus } from "../utils/customerFilters"
 import type { DistributorAction } from "../types"
 
 export type InlineActionOp = "complete" | "snooze" | "reject" | "resume"
@@ -6,6 +7,11 @@ type CustomerInlineActionsProps = {
   action: DistributorAction | null
   /** Company id used when posting Complete/Reject. */
   customerId?: string
+  /**
+   * From API `action_status`. Buttons show only for
+   * "Pending" or "Pending approval".
+   */
+  actionStatus?: string | null
   busy?: boolean
   onAction: (actionId: string, op: InlineActionOp) => void
 }
@@ -13,6 +19,7 @@ type CustomerInlineActionsProps = {
 export default function CustomerInlineActions({
   action,
   customerId,
+  actionStatus,
   busy = false,
   onAction,
 }: CustomerInlineActionsProps) {
@@ -20,11 +27,9 @@ export default function CustomerInlineActions({
   const companyId = customerId || action?.customerId || ""
   const canAct = Boolean(companyId)
 
-  // Complete/Reject only when there is an open action with status Pending.
-  const status = String(action?.status ?? "")
-    .trim()
-    .toLowerCase()
-  if (!action || status !== "pending") {
+  // Prefer API action_status; fall back to action.status from local action rows.
+  const statusToCheck = actionStatus ?? action?.status
+  if (!isPendingActionStatus(statusToCheck)) {
     return null
   }
 

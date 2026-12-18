@@ -149,6 +149,21 @@ export function matchesSummaryGroup(
   }
 }
 
+/**
+ * Complete/Reject visibility from API `action_status`.
+ * Shows only for "pending" or "pending approval" (case-insensitive).
+ */
+export function isPendingActionStatus(
+  actionStatus: string | null | undefined
+): boolean {
+  const s = String(actionStatus ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+  return s === "pending" || s === "pending approval"
+}
+
 /** Search company, contact, industry, assignee, status, and company id. */
 export function matchesCustomerSearch(
   customer: DistributorCustomer,

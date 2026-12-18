@@ -78,6 +78,8 @@ export type DistributorSummaryApiCustomer = {
   opp_score?: number
   sentiment_score?: number
   action_detail?: string
+  /** e.g. "Pending", "Pending approval". */
+  action_status?: string
   /** Comma-separated labels, e.g. "Cross-Sell, Slowing Customer, …". */
   category?: string
   [key: string]: unknown
@@ -603,6 +605,8 @@ function mapApiCustomerRow(
     attentionReason: "",
     recentActivity: [],
     actionDetail: String(row.action_detail ?? "").trim() || undefined,
+    actionStatus:
+      String(row.action_status ?? raw.actionStatus ?? "").trim() || undefined,
     categories: parseCategoryTags(row.category ?? raw.categories),
   }
 }
