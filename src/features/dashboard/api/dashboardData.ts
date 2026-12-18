@@ -23,3 +23,44 @@ export async function fetchOrganizationDashboardData(
   })
   return data
 }
+
+/**
+ * GET `/organization/dashboard/data/distributor?company_id=...`
+ * Distributor customer detail payload for a single company.
+ */
+export async function fetchDistributorDashboardCustomerByCompanyId(
+  accessToken: string,
+  companyId: string
+): Promise<unknown> {
+  const { data } = await http.get("/organization/dashboard/data/distributor", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    params: { company_id: companyId },
+  })
+  return data
+}
+
+export type DistributorCustomerStatusUpdate = "Complete" | "Reject"
+
+/**
+ * POST `/organization/dashboard/data/distributor/status`
+ * Mark a distributor customer row Complete or Reject.
+ */
+export async function updateDistributorCustomerStatus(
+  accessToken: string,
+  params: {
+    companyId: string
+    customerStatus: DistributorCustomerStatusUpdate
+  }
+): Promise<unknown> {
+  const { data } = await http.post(
+    "/organization/dashboard/data/distributor/status",
+    {
+      company_id: params.companyId,
+      customer_status: params.customerStatus,
+    },
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  )
+  return data
+}
