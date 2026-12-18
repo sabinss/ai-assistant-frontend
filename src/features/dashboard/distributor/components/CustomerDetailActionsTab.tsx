@@ -26,12 +26,16 @@ export default function CustomerDetailActionsTab({
   onInlineAction,
 }: CustomerDetailActionsTabProps) {
   const openCount = actions.filter((a) => isOpenAction(a.status)).length
-  const overdueCount = actions.filter(
-    (a) =>
-      (a.status === "Pending" || a.status === "Approval") && a.due === "Overdue"
+  const overdueCount = actions.filter((a) => {
+    const s = String(a.status).trim().toLowerCase()
+    return (s === "pending" || s === "approval") && a.due === "Overdue"
+  }).length
+  const approvalCount = actions.filter(
+    (a) => String(a.status).trim().toLowerCase() === "approval"
   ).length
-  const approvalCount = actions.filter((a) => a.status === "Approval").length
-  const completedCount = actions.filter((a) => a.status === "Completed").length
+  const completedCount = actions.filter(
+    (a) => String(a.status).trim().toLowerCase() === "completed"
+  ).length
 
   const summary = [
     {
@@ -142,7 +146,7 @@ export default function CustomerDetailActionsTab({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
-                  {isOpenAction(action.status) ? (
+                  {String(action.status).trim().toLowerCase() === "pending" ? (
                     <CustomerInlineActions
                       action={action}
                       busy={busyActionId === action.id}
