@@ -1,5 +1,6 @@
 import { isOpenAction } from "../data/sampleCustomerWorkspace"
 import type { DistributorAction } from "../types"
+import { isPendingActionStatus } from "../utils/customerFilters"
 import CustomerInlineActions, {
   type InlineActionOp,
 } from "./CustomerInlineActions"
@@ -146,9 +147,7 @@ export default function CustomerDetailActionsTab({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
-                  {String(action.status).trim().toLowerCase() === "pending" ||
-                  String(action.status).trim().toLowerCase() ===
-                    "pending approval" ? (
+                  {isPendingActionStatus(action.status) ? (
                     <CustomerInlineActions
                       action={action}
                       actionStatus={action.status}

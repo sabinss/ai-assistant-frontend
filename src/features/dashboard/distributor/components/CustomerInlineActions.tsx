@@ -8,8 +8,8 @@ type CustomerInlineActionsProps = {
   /** Company id used when posting Complete/Reject. */
   customerId?: string
   /**
-   * From API `action_status`. Buttons show only for
-   * "Pending" or "Pending approval".
+   * From API `action_status`. Buttons show ONLY when this is
+   * "Pending" or "Pending approval" (case-insensitive).
    */
   actionStatus?: string | null
   busy?: boolean
@@ -27,9 +27,8 @@ export default function CustomerInlineActions({
   const companyId = customerId || action?.customerId || ""
   const canAct = Boolean(companyId)
 
-  // Prefer API action_status; fall back to action.status from local action rows.
-  const statusToCheck = actionStatus ?? action?.status
-  if (!isPendingActionStatus(statusToCheck)) {
+  // Complete/Reject ONLY when action_status is Pending or Pending approval.
+  if (!isPendingActionStatus(actionStatus)) {
     return null
   }
 
