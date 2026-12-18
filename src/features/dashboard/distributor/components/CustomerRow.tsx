@@ -214,6 +214,7 @@ export default function CustomerRow({
         <CustomerInlineActions
           action={next ?? null}
           customerId={customer.id}
+          actionStatus={customer.actionStatus}
           busy={Boolean(
             busyActionId &&
               (busyActionId === next?.id || busyActionId === customer.id)

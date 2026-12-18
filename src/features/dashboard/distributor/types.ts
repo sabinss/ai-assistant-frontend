@@ -109,6 +109,11 @@ export type DistributorCustomer = {
   /** From API `action_detail` — shown in the Next Open Action column. */
   actionDetail?: string
   /**
+   * From API `action_status` — Complete/Reject only when
+   * "Pending" or "Pending approval" (case-insensitive).
+   */
+  actionStatus?: string
+  /**
    * From API `category` — comma-separated labels split into tags
    * (shown below Churn / Opp / Sentiment on the list row).
    */
