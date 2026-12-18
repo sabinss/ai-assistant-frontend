@@ -305,8 +305,9 @@ const actions: DistributorAction[] = [
   },
 ]
 
-export function isOpenAction(status: DistributorAction["status"]): boolean {
-  return status === "Pending" || status === "Approval" || status === "Snoozed"
+export function isOpenAction(status: DistributorAction["status"] | string): boolean {
+  const s = String(status ?? "").trim().toLowerCase()
+  return s === "pending" || s === "approval" || s === "snoozed"
 }
 
 function buildSummaryAndFilters(
