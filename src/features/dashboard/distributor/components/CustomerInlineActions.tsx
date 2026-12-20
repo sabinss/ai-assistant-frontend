@@ -12,19 +12,28 @@ type CustomerInlineActionsProps = {
    * "Pending" or "Pending approval" (case-insensitive).
    */
   actionStatus?: string | null
+  /** From API `action_id` — posted with the status update. */
+  actionId?: string | null
   busy?: boolean
-  onAction: (actionId: string, op: InlineActionOp) => void
+  onAction: (
+    companyId: string,
+    op: InlineActionOp,
+    actionId?: string
+  ) => void
 }
 
 export default function CustomerInlineActions({
   action,
   customerId,
   actionStatus,
+  actionId,
   busy = false,
   onAction,
 }: CustomerInlineActionsProps) {
   // Status API expects company_id for the row.
   const companyId = customerId || action?.customerId || ""
+  const resolvedActionId =
+    String(actionId ?? action?.id ?? "").trim() || undefined
   const canAct = Boolean(companyId)
 
   // Complete/Reject ONLY when action_status is Pending or Pending approval.
@@ -37,7 +46,7 @@ export default function CustomerInlineActions({
       <button
         type="button"
         disabled={busy || !canAct}
-        onClick={() => onAction(companyId, "complete")}
+        onClick={() => onAction(companyId, "complete", resolvedActionId)}
         className="rounded-lg border border-blue-700 bg-blue-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
       >
         Complete
@@ -45,7 +54,7 @@ export default function CustomerInlineActions({
       <button
         type="button"
         disabled={busy || !canAct}
-        onClick={() => onAction(companyId, "reject")}
+        onClick={() => onAction(companyId, "reject", resolvedActionId)}
         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
       >
         Reject

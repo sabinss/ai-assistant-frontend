@@ -211,23 +211,24 @@ export default function DistributorDashboard() {
   )
 
   const handleInlineAction = useCallback(
-    async (actionId: string, op: InlineActionOp) => {
+    async (companyId: string, op: InlineActionOp, actionId?: string) => {
       if (op !== "complete" && op !== "reject") return
       if (!access_token) {
         toast.error("Sign-in is required to update status")
         return
       }
-      if (!actionId) {
+      if (!companyId) {
         toast.error("Company id is missing")
         return
       }
 
       const customerStatus = op === "complete" ? "Complete" : "Reject"
-      setBusyActionId(actionId)
+      setBusyActionId(actionId || companyId)
       try {
         await updateDistributorCustomerStatus(access_token, {
-          companyId: actionId,
+          companyId,
           customerStatus,
+          actionId,
         })
         toast.success(
           customerStatus === "Complete"

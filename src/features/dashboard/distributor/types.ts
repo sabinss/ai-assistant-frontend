@@ -113,6 +113,8 @@ export type DistributorCustomer = {
    * "Pending" or "Pending approval" (case-insensitive).
    */
   actionStatus?: string
+  /** From API `action_id` — sent with Complete/Reject status updates. */
+  actionId?: string
   /**
    * From API `category` — comma-separated labels split into tags
    * (shown below Churn / Opp / Sentiment on the list row).

@@ -7,7 +7,11 @@ type CustomerListProps = {
   actionsByCustomer: Map<string, DistributorAction[]>
   busyActionId?: string | null
   footerLabel: string
-  onInlineAction: (actionId: string, op: InlineActionOp) => void
+  onInlineAction: (
+    companyId: string,
+    op: InlineActionOp,
+    actionId?: string
+  ) => void
   onOpenDetails?: (customerId: string) => void
 }
 

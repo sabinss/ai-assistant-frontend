@@ -24,7 +24,11 @@ import CustomerWorkspaceHeader from "./CustomerWorkspaceHeader"
 type CustomerWorkspaceDashboardProps = {
   data: DistributorCustomerWorkspaceData
   busyActionId?: string | null
-  onInlineAction?: (actionId: string, op: InlineActionOp) => void
+  onInlineAction?: (
+    companyId: string,
+    op: InlineActionOp,
+    actionId?: string
+  ) => void
   onOpenDetails?: (customerId: string) => void
 }
 
@@ -251,7 +255,9 @@ export default function CustomerWorkspaceDashboard({
           actionsByCustomer={actionsByCustomer}
           busyActionId={busyActionId}
           footerLabel={footerLabel}
-          onInlineAction={(actionId, op) => onInlineAction?.(actionId, op)}
+          onInlineAction={(companyId, op, actionId) =>
+            onInlineAction?.(companyId, op, actionId)
+          }
           onOpenDetails={onOpenDetails}
         />
       </section>
