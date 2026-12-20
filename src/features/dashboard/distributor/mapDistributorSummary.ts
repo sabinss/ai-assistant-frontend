@@ -608,8 +608,16 @@ function mapApiCustomerRow(
     actionDetail: String(row.action_detail ?? "").trim() || undefined,
     actionStatus:
       String(row.action_status ?? raw.actionStatus ?? "").trim() || undefined,
-    actionId:
-      String(row.action_id ?? raw.actionId ?? "").trim() || undefined,
+    actionId: (() => {
+      const rawId =
+        row.action_id ??
+        raw.actionId ??
+        raw.Action_Id ??
+        raw.actionID ??
+        ""
+      const id = String(rawId ?? "").trim()
+      return id && id !== "null" && id !== "undefined" ? id : undefined
+    })(),
     categories: parseCategoryTags(row.category ?? raw.categories),
   }
 }
