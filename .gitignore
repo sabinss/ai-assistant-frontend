@@ -5,3 +5,8 @@ node_modules
 
 SECURITY.md
 
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
