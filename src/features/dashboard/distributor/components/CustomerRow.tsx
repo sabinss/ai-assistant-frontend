@@ -49,7 +49,11 @@ type CustomerRowProps = {
   customer: DistributorCustomer
   actions: DistributorAction[]
   busyActionId?: string | null
-  onInlineAction: (actionId: string, op: InlineActionOp) => void
+  onInlineAction: (
+    companyId: string,
+    op: InlineActionOp,
+    actionId?: string
+  ) => void
   onOpenDetails?: (customerId: string) => void
 }
 
@@ -215,9 +219,12 @@ export default function CustomerRow({
           action={next ?? null}
           customerId={customer.id}
           actionStatus={customer.actionStatus}
+          actionId={customer.actionId}
           busy={Boolean(
             busyActionId &&
-              (busyActionId === next?.id || busyActionId === customer.id)
+              (busyActionId === next?.id ||
+                busyActionId === customer.id ||
+                busyActionId === customer.actionId)
           )}
           onAction={onInlineAction}
         />

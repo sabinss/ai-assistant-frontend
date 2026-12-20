@@ -30,7 +30,11 @@ type CustomerDetailViewProps = {
   busyActionId?: string | null
   onBack: () => void
   backLabel?: string
-  onInlineAction?: (actionId: string, op: InlineActionOp) => void
+  onInlineAction?: (
+    companyId: string,
+    op: InlineActionOp,
+    actionId?: string
+  ) => void
 }
 
 export default function CustomerDetailView({
@@ -210,7 +214,9 @@ export default function CustomerDetailView({
             actions={detail.actions}
             companyName={detail.customer.companyName}
             busyActionId={busyActionId}
-            onInlineAction={(actionId, op) => onInlineAction?.(actionId, op)}
+            onInlineAction={(companyId, op, actionId) =>
+              onInlineAction?.(companyId, op, actionId)
+            }
           />
         ) : null}
 

@@ -10,7 +10,11 @@ type CustomerDetailActionsTabProps = {
   actions: DistributorAction[]
   companyName: string
   busyActionId?: string | null
-  onInlineAction: (actionId: string, op: InlineActionOp) => void
+  onInlineAction: (
+    companyId: string,
+    op: InlineActionOp,
+    actionId?: string
+  ) => void
 }
 
 function actionTone(status: DistributorAction["status"]): string {

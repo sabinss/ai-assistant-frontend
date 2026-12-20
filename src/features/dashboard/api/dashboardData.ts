@@ -50,6 +50,8 @@ export async function updateDistributorCustomerStatus(
   params: {
     companyId: string
     customerStatus: DistributorCustomerStatusUpdate
+    /** From API `action_id` on the customer / action row. */
+    actionId?: string
   }
 ): Promise<unknown> {
   const { data } = await http.post(
@@ -57,6 +59,7 @@ export async function updateDistributorCustomerStatus(
     {
       company_id: params.companyId,
       customer_status: params.customerStatus,
+      ...(params.actionId ? { action_id: params.actionId } : {}),
     },
     {
       headers: { Authorization: `Bearer ${accessToken}` },
