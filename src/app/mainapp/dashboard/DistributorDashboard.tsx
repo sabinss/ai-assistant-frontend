@@ -221,14 +221,24 @@ export default function DistributorDashboard() {
         toast.error("Company id is missing")
         return
       }
+      const resolvedActionId = String(actionId ?? "").trim()
+      if (!resolvedActionId) {
+        toast.error("Action id is missing")
+        return
+      }
 
       const customerStatus = op === "complete" ? "Complete" : "Reject"
-      setBusyActionId(actionId || companyId)
+      setBusyActionId(resolvedActionId)
       try {
+        console.log("[DistributorDashboard] Complete/Reject", {
+          company_id: companyId,
+          action_id: resolvedActionId,
+          customer_status: customerStatus,
+        })
         await updateDistributorCustomerStatus(access_token, {
           companyId,
           customerStatus,
-          actionId,
+          actionId: resolvedActionId,
         })
         toast.success(
           customerStatus === "Complete"

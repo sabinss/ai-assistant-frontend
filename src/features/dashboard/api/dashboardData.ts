@@ -50,17 +50,19 @@ export async function updateDistributorCustomerStatus(
   params: {
     companyId: string
     customerStatus: DistributorCustomerStatusUpdate
-    /** From API `action_id` on the customer / action row. */
-    actionId?: string
+    /** From API `action_id` on the customer row — always sent. */
+    actionId: string
   }
 ): Promise<unknown> {
+  const payload = {
+    company_id: params.companyId,
+    customer_status: params.customerStatus,
+    action_id: params.actionId,
+  }
+  console.log("[updateDistributorCustomerStatus] payload", payload)
   const { data } = await http.post(
     "/organization/dashboard/data/distributor/status",
-    {
-      company_id: params.companyId,
-      customer_status: params.customerStatus,
-      ...(params.actionId ? { action_id: params.actionId } : {}),
-    },
+    payload,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }

@@ -154,7 +154,9 @@ export default function CustomerDetailActionsTab({
                   {isPendingActionStatus(action.status) ? (
                     <CustomerInlineActions
                       action={action}
+                      customerId={action.customerId}
                       actionStatus={action.status}
+                      actionId={action.id}
                       busy={busyActionId === action.id}
                       onAction={onInlineAction}
                     />

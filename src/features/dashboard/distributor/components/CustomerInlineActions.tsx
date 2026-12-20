@@ -30,11 +30,11 @@ export default function CustomerInlineActions({
   busy = false,
   onAction,
 }: CustomerInlineActionsProps) {
-  // Status API expects company_id for the row.
+  // Status API expects company_id + action_id for the row.
   const companyId = customerId || action?.customerId || ""
-  const resolvedActionId =
-    String(actionId ?? action?.id ?? "").trim() || undefined
-  const canAct = Boolean(companyId)
+  // Prefer API row action_id; fall back to local action.id only if needed.
+  const resolvedActionId = String(actionId || action?.id || "").trim()
+  const canAct = Boolean(companyId) && Boolean(resolvedActionId)
 
   // Complete/Reject ONLY when action_status is Pending or Pending approval.
   if (!isPendingActionStatus(actionStatus)) {
