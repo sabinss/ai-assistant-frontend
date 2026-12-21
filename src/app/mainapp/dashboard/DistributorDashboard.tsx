@@ -69,6 +69,99 @@ export default function DistributorDashboard() {
     null
   )
 
+  const applyDistributorApiResponse = useCallback(
+    (
+      apiResponse: unknown,
+      workspaceData: DistributorCustomerWorkspaceData
+    ) => {
+      console.log(
+        "[DistributorDashboard] /organization/dashboard/data?industry=distributor",
+        apiResponse
+      )
+
+      const distributorSummary = extractDistributorSummary(apiResponse)
+      const countView = resolveCountViewFromApiResponse(apiResponse)
+      const summaryWithCountView = distributorSummary
+        ? {
+          ...distributorSummary,
+          countView: countView ?? distributorSummary.countView,
+        }
+        : countView
+          ? { countView }
+          : null
+      const summaryStats = mapDistributorSummaryCards(
+        summaryWithCountView,
+        countView
+      )
+      const totalFromApi = mapDistributorTotalCustomers(
+        summaryWithCountView,
+        countView
+      )
+      const apiCustomers = mapDistributorCustomers(distributorSummary)
+      const summaryGroupMemberIds =
+        mapDistributorSummaryGroupMemberIds(distributorSummary)
+
+      const rawCountView = (
+        apiResponse as {
+          distributorSummary?: { countView?: unknown }
+        }
+      )?.distributorSummary?.countView
+      console.log("[DistributorDashboard] countView → cards", {
+        rawCountView,
+        countView0: Array.isArray(rawCountView) ? rawCountView[0] : rawCountView,
+        resolvedCountView: countView,
+        summaryStats: summaryStats.map((s) => ({
+          id: s.id,
+          label: s.label,
+          count: s.count,
+        })),
+      })
+
+      setData({
+        ...workspaceData,
+        title: "Customer Dashboard",
+        summaryStats:
+          countView != null || distributorSummary != null
+            ? summaryStats
+            : workspaceData.summaryStats,
+        totalSystemCustomers:
+          totalFromApi > 0
+            ? totalFromApi
+            : workspaceData.totalSystemCustomers,
+        customers:
+          apiCustomers.length > 0 ? apiCustomers : workspaceData.customers,
+        summaryGroupMemberIds:
+          Object.keys(summaryGroupMemberIds).length > 0
+            ? summaryGroupMemberIds
+            : undefined,
+        actions: apiCustomers.length > 0 ? [] : workspaceData.actions,
+        listNote:
+          apiCustomers.length > 0
+            ? "Customer list and summary cards from live distributor dashboard data."
+            : workspaceData.listNote,
+      })
+    },
+    []
+  )
+
+  const refreshDashboardData = useCallback(async () => {
+    if (!access_token) return
+    try {
+      const [apiResponse, workspaceData] = await Promise.all([
+        fetchOrganizationDashboardData(access_token, {
+          industry: DISTRIBUTOR_DASHBOARD_API_INDUSTRY,
+        }),
+        fetchDistributorDashboardData(access_token),
+      ])
+      applyDistributorApiResponse(apiResponse, workspaceData)
+    } catch (err) {
+      console.error(
+        "[DistributorDashboard] Failed to refetch /organization/dashboard/data",
+        err
+      )
+    }
+  }, [access_token, applyDistributorApiResponse])
+
   useEffect(() => {
     let cancelled = false
 
@@ -77,100 +170,24 @@ export default function DistributorDashboard() {
       setError(null)
       try {
         const [apiResponse, workspaceData, aiPerformance] = await Promise.all([
-            access_token
-              ? fetchOrganizationDashboardData(access_token, {
-                  industry: DISTRIBUTOR_DASHBOARD_API_INDUSTRY,
-                }).catch((err) => {
-                  console.error(
-                    "[DistributorDashboard] Failed to load /organization/dashboard/data",
-                    err
-                  )
-                  return null
-                })
-              : Promise.resolve(null),
-            fetchDistributorDashboardData(access_token),
-            // fetchDistributorCommunicationData(access_token),
-            fetchDistributorAiPerformanceData(access_token),
-          ])
+          access_token
+            ? fetchOrganizationDashboardData(access_token, {
+              industry: DISTRIBUTOR_DASHBOARD_API_INDUSTRY,
+            }).catch((err) => {
+              console.error(
+                "[DistributorDashboard] Failed to load /organization/dashboard/data",
+                err
+              )
+              return null
+            })
+            : Promise.resolve(null),
+          fetchDistributorDashboardData(access_token),
+          fetchDistributorAiPerformanceData(access_token),
+        ])
 
         if (cancelled) return
 
-        console.log(
-          "[DistributorDashboard] /organization/dashboard/data?industry=distributor",
-          apiResponse
-        )
-
-        const distributorSummary = extractDistributorSummary(apiResponse)
-        // Prefer the explicit API countView object for all summary card numbers.
-        const countView = resolveCountViewFromApiResponse(apiResponse)
-        const summaryWithCountView = distributorSummary
-          ? { ...distributorSummary, countView: countView ?? distributorSummary.countView }
-          : countView
-            ? { countView }
-            : null
-        const summaryStats = mapDistributorSummaryCards(
-          summaryWithCountView,
-          countView
-        )
-        const totalFromApi = mapDistributorTotalCustomers(
-          summaryWithCountView,
-          countView
-        )
-        const apiCustomers = mapDistributorCustomers(distributorSummary)
-        const summaryGroupMemberIds =
-          mapDistributorSummaryGroupMemberIds(distributorSummary)
-
-        const rawCountView = (
-          apiResponse as {
-            distributorSummary?: { countView?: unknown }
-          }
-        )?.distributorSummary?.countView
-        console.log("[DistributorDashboard] countView → cards", {
-          rawCountView,
-          countView0: Array.isArray(rawCountView) ? rawCountView[0] : rawCountView,
-          resolvedCountView: countView,
-          summaryStats: summaryStats.map((s) => ({
-            id: s.id,
-            label: s.label,
-            count: s.count,
-          })),
-        })
-        console.log(
-          "[DistributorDashboard] mapped customer scores (first 5)",
-          apiCustomers.slice(0, 5).map((c) => ({
-            id: c.id,
-            churn: c.churnScore,
-            opp: c.opportunityScore,
-            oppDisplay: c.opportunityScoreDisplay,
-            sentiment: c.sentimentScore,
-          }))
-        )
-
-        setData({
-          ...workspaceData,
-          title: "Customer Dashboard",
-          // Always use countView-mapped cards when countView is present.
-          summaryStats:
-            countView != null || distributorSummary != null
-              ? summaryStats
-              : workspaceData.summaryStats,
-          totalSystemCustomers:
-            totalFromApi > 0
-              ? totalFromApi
-              : workspaceData.totalSystemCustomers,
-          customers:
-            apiCustomers.length > 0 ? apiCustomers : workspaceData.customers,
-          summaryGroupMemberIds:
-            Object.keys(summaryGroupMemberIds).length > 0
-              ? summaryGroupMemberIds
-              : undefined,
-          actions: apiCustomers.length > 0 ? [] : workspaceData.actions,
-          listNote:
-            apiCustomers.length > 0
-              ? "Customer list and summary cards from live distributor dashboard data."
-              : workspaceData.listNote,
-        })
-        // setCommData(communication)
+        applyDistributorApiResponse(apiResponse, workspaceData)
         setAiData(aiPerformance)
       } catch (err) {
         console.error("[DistributorDashboard] Failed to load dashboard", err)
@@ -184,7 +201,7 @@ export default function DistributorDashboard() {
     return () => {
       cancelled = true
     }
-  }, [access_token])
+  }, [access_token, applyDistributorApiResponse])
 
   const refreshCustomerDetail = useCallback(
     async (customerId: string) => {
@@ -227,7 +244,7 @@ export default function DistributorDashboard() {
         return
       }
 
-      const customerStatus = op === "complete" ? "Complete" : "Reject"
+      const customerStatus = op === "complete" ? "Completed" : "Reject"
       setBusyActionId(resolvedActionId)
       try {
         console.log("[DistributorDashboard] Complete/Reject", {
@@ -241,11 +258,13 @@ export default function DistributorDashboard() {
           actionId: resolvedActionId,
         })
         toast.success(
-          customerStatus === "Complete"
+          customerStatus === "Completed"
             ? "Marked as Complete"
             : "Marked as Reject"
         )
 
+        // Refresh list + summary cards after a successful status update.
+        await refreshDashboardData()
         if (selectedCustomerId) {
           await refreshCustomerDetail(selectedCustomerId)
         }
@@ -266,7 +285,12 @@ export default function DistributorDashboard() {
         setBusyActionId(null)
       }
     },
-    [access_token, selectedCustomerId, refreshCustomerDetail]
+    [
+      access_token,
+      selectedCustomerId,
+      refreshCustomerDetail,
+      refreshDashboardData,
+    ]
   )
 
   const handleOpenDetails = useCallback(

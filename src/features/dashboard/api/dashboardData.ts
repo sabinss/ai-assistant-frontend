@@ -39,7 +39,7 @@ export async function fetchDistributorDashboardCustomerByCompanyId(
   return data
 }
 
-export type DistributorCustomerStatusUpdate = "Complete" | "Reject"
+export type DistributorCustomerStatusUpdate = "Completed" | "Reject"
 
 /**
  * POST `/organization/dashboard/data/distributor/status`
@@ -60,12 +60,8 @@ export async function updateDistributorCustomerStatus(
     action_id: params.actionId,
   }
   console.log("[updateDistributorCustomerStatus] payload", payload)
-  const { data } = await http.post(
-    "/organization/dashboard/data/distributor/status",
-    payload,
-    {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    }
-  )
+  const { data } = await http.post("/organization/dashboard/data/distributor/status", payload, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
   return data
 }
