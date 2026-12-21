@@ -12,7 +12,7 @@ import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 
 const SUBSCRIPTION_PLANS = ["Free", "Starter", "Growth", "Expansion"] as const
-const INDUSTRIES = ["SaaS", "MSP", "PhotoStudio", "Staffing", "ITConsulting", "Accounting", 'Dental Clinic'] as const
+const INDUSTRIES = ["SaaS", "MSP", "PhotoStudio", "Staffing", "ITConsulting", "Accounting", "Dental Clinic", "Distributor"] as const
 
 export default function Edit() {
   const { access_token, user_data } = useAuth() // Call useAuth here
