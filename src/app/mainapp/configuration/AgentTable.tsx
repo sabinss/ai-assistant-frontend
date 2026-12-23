@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { ToolsMultiSelect } from "@/components/ui/tools-multi-select"
+import { parseToolNames } from "@/lib/toolNames"
 const tableHeader = [
   { name: "Name", sortable: false },
   { name: "Objective", sortable: false },
@@ -163,24 +164,10 @@ export const AgentTable = () => {
 
   const handleEdit = (agent: any) => {
     setAddNew(false)
-    // Handle tools_used - convert from string to array if needed for backwards compatibility
-    // If tools_used is not found (undefined/null) or is "NA", default to empty array
-    let toolsUsed: string[] = []
-    if (agent.tools_used != null && agent.tools_used !== "NA") {
-      if (Array.isArray(agent.tools_used)) {
-        toolsUsed = agent.tools_used.filter((t: string) => t !== "NA")
-      } else if (typeof agent.tools_used === "string" && agent.tools_used) {
-        toolsUsed = agent.tools_used
-          .split(",")
-          .map((t: string) => t.trim())
-          .filter((t: string) => t && t !== "NA")
-      }
-    }
-
     setFormData({
       ...agent,
       active: agent.active,
-      tools_used: toolsUsed,
+      tools_used: parseToolNames(agent.tools_used),
       scheduleTime: agent.schedule_time || agent.scheduleTime || null,
       fromTime: agent.from_time || agent.fromTime || null,
       toTime: agent.to_time || agent.toTime || null,
@@ -659,16 +646,7 @@ export const AgentTable = () => {
             <div>
               <label className="block font-medium">Tools Used</label>
               <ToolsMultiSelect
-                selectedTools={
-                  Array.isArray(formData.tools_used)
-                    ? formData.tools_used
-                    : typeof formData.tools_used === "string" && formData.tools_used
-                      ? formData.tools_used
-                        .split(",")
-                        .map((t: string) => t.trim())
-                        .filter(Boolean)
-                      : []
-                }
+                selectedTools={parseToolNames(formData.tools_used)}
                 onChange={(tools) => setFormData({ ...formData, tools_used: tools })}
                 placeholder="Select tools..."
               />
@@ -787,7 +765,7 @@ export const AgentTable = () => {
             {formData?.tasks && formData?.tasks.length > 0 && (
               <div className="mt-4 space-y-4">
                 {formData.tasks.map((item) => (
-                  <div key={item.id} className="flex flex-col gap-2 rounded-lg border p-4 shadow">
+                  <div key={item._id} className="flex flex-col gap-2 rounded-lg border p-4 shadow">
                     <label htmlFor={`name-${item._id}`} className="font-semibold">
                       Task Name
                     </label>
@@ -798,15 +776,11 @@ export const AgentTable = () => {
                       onChange={(e) => updateInstruction(item._id, "name", e.target.value)}
                       className="w-full rounded border p-2"
                     />
-                    <label htmlFor={`tools-${item._id}`} className="font-semibold">
-                      Tools
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Tools"
-                      value={item.tools}
-                      onChange={(e) => updateInstruction(item._id, "tools", e.target.value)}
-                      className="w-full rounded border p-2"
+                    <label className="font-semibold">Tools</label>
+                    <ToolsMultiSelect
+                      selectedTools={parseToolNames(item.tools)}
+                      onChange={(tools) => updateInstruction(item._id, "tools", tools.join(","))}
+                      placeholder="Select tools..."
                     />
                     <label htmlFor={`instruction-${item._id}`} className="font-semibold">
                       Instruction
