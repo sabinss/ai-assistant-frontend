@@ -1,9 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   fetchActivityCompanyById,
-  fetchActivityEmailById,
+  fetchActivityEmailPageById,
 } from "@/features/activity/api/activityApi"
 import EmailMessageCard from "@/features/activity/components/EmailMessageCard"
 import MessageThread from "@/features/activity/components/MessageThread"
@@ -24,6 +24,8 @@ import CustomerDetailConversationTab from "./CustomerDetailConversationTab"
 import CustomerDetailDetailsTab from "./CustomerDetailDetailsTab"
 import CustomerDetailHeader from "./CustomerDetailHeader"
 import CustomerDetailTabs from "./CustomerDetailTabs"
+
+const EMAIL_PAGE_SIZE = 10
 
 type CustomerDetailViewProps = {
   detail: DistributorCustomerDetail
@@ -53,6 +55,13 @@ export default function CustomerDetailView({
   const [emails, setEmails] = useState<ActivityEmailDetail[]>([])
   const [emailsLoading, setEmailsLoading] = useState(false)
   const [emailsError, setEmailsError] = useState<string | null>(null)
+  const [emailsTotal, setEmailsTotal] = useState(0)
+  const [emailsPage, setEmailsPage] = useState(0)
+  const [emailsHasNext, setEmailsHasNext] = useState(false)
+  const [emailsLoadingMore, setEmailsLoadingMore] = useState(false)
+  const [emailsLoadMoreError, setEmailsLoadMoreError] = useState(false)
+  const emailRequestRef = useRef(0)
+  const emailsSentinelRef = useRef<HTMLDivElement>(null)
 
   const companyId = detail.customer.id
 
@@ -100,39 +109,107 @@ export default function CustomerDetailView({
     detail.customer.primaryContact,
   ])
 
-  const loadEmails = useCallback(async () => {
-    if (!companyId) {
-      setEmails([])
-      setEmailsError("Company id is missing")
-      return
-    }
-    if (!access_token) {
-      setEmails([])
-      setEmailsError("Sign-in is required to load emails")
+  const loadEmails = useCallback(
+    async (page = 1) => {
+      // Ignore responses from a previous customer or a superseded request.
+      const requestId = ++emailRequestRef.current
+      const isFirstPage = page === 1
+
+      if (isFirstPage) {
+        setEmails([])
+        setEmailsTotal(0)
+        setEmailsPage(0)
+        setEmailsHasNext(false)
+        setEmailsLoadingMore(false)
+        setEmailsLoadMoreError(false)
+      }
+      if (!companyId || !access_token) {
+        setEmailsLoading(false)
+        setEmailsError(
+          companyId
+            ? "Sign-in is required to load emails"
+            : "Company id is missing"
+        )
+        return
+      }
+
+      try {
+        if (isFirstPage) {
+          setEmailsLoading(true)
+          setEmailsError(null)
+        } else {
+          setEmailsLoadingMore(true)
+          setEmailsLoadMoreError(false)
+        }
+        const result = await fetchActivityEmailPageById(
+          companyId,
+          { page, limit: EMAIL_PAGE_SIZE },
+          access_token
+        )
+        if (requestId !== emailRequestRef.current) return
+
+        setEmails((prev) => {
+          if (isFirstPage) return result.emails
+          const seen = new Set(prev.map((email) => email.id))
+          return [
+            ...prev,
+            ...result.emails
+              // Rows without an id get an index-based one; keep it unique per page.
+              .map((email) =>
+                /^email-\d+$/.test(email.id)
+                  ? { ...email, id: `${email.id}-p${page}` }
+                  : email
+              )
+              .filter((email) => !seen.has(email.id)),
+          ]
+        })
+        setEmailsTotal(result.totalRecords)
+        setEmailsPage(page)
+        setEmailsHasNext(result.hasNextPage)
+      } catch (err) {
+        if (requestId !== emailRequestRef.current) return
+        console.error("[DistributorCustomerDetail] Failed to load emails", err)
+        if (isFirstPage) setEmailsError("Failed to load emails")
+        else setEmailsLoadMoreError(true)
+      } finally {
+        if (requestId === emailRequestRef.current) {
+          setEmailsLoading(false)
+          setEmailsLoadingMore(false)
+        }
+      }
+    },
+    [access_token, companyId]
+  )
+
+  // Load the next page of emails when the end of the list scrolls into view.
+  useEffect(() => {
+    const sentinel = emailsSentinelRef.current
+    if (
+      activeTab !== "emails" ||
+      !sentinel ||
+      !emailsHasNext ||
+      emailsLoadingMore ||
+      emailsLoadMoreError
+    ) {
       return
     }
 
-    try {
-      setEmailsLoading(true)
-      setEmailsError(null)
-      // Same as Activity: GET /activity/email/:companyId
-      const data = await fetchActivityEmailById(companyId, access_token)
-      console.log(
-        "[DistributorCustomerDetail] /activity/email/:companyId",
-        { company_id: companyId, emails: data }
-      )
-      setEmails(data)
-    } catch (err) {
-      console.error(
-        "[DistributorCustomerDetail] Failed to load emails",
-        err
-      )
-      setEmails([])
-      setEmailsError("Failed to load emails")
-    } finally {
-      setEmailsLoading(false)
-    }
-  }, [access_token, companyId])
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect()
+        void loadEmails(emailsPage + 1)
+      }
+    })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [
+    activeTab,
+    emailsHasNext,
+    emailsLoadMoreError,
+    emailsLoadingMore,
+    emailsPage,
+    loadEmails,
+  ])
 
   // Prefetch texts + emails as soon as customer detail opens (same APIs as Activity).
   useEffect(() => {
@@ -166,7 +243,7 @@ export default function CustomerDetailView({
       {
         id: "emails" as const,
         label: "Emails",
-        count: emails.length,
+        count: emailsTotal,
       },
       {
         id: "whatsapp" as const,
@@ -174,7 +251,7 @@ export default function CustomerDetailView({
         count: detail.messages.whatsapp.length,
       },
     ],
-    [detail, emails.length, textMessages.length]
+    [detail, emailsTotal, textMessages.length]
   )
 
   return (
@@ -287,9 +364,31 @@ export default function CustomerDetailView({
                   No emails found
                 </p>
               ) : (
-                emails.map((emailItem) => (
-                  <EmailMessageCard key={emailItem.id} email={emailItem} />
-                ))
+                <>
+                  {emails.map((emailItem) => (
+                    <EmailMessageCard key={emailItem.id} email={emailItem} />
+                  ))}
+                  <div ref={emailsSentinelRef} className="h-1" aria-hidden />
+                  {emailsLoadingMore ? (
+                    <p className="py-3 text-center text-sm text-slate-500">
+                      Loading more emails…
+                    </p>
+                  ) : null}
+                  {emailsLoadMoreError ? (
+                    <div className="flex items-center justify-center gap-3 py-3">
+                      <p className="text-sm text-rose-600">
+                        Failed to load more emails
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void loadEmails(emailsPage + 1)}
+                        className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : null}
+                </>
               )}
             </div>
           </section>
