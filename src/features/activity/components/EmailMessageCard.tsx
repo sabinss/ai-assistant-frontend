@@ -32,6 +32,11 @@ export default function EmailMessageCard({ email }: EmailMessageCardProps) {
           </time>
         ) : null}
       </div>
+      {email.subject ? (
+        <h3 className="mb-2 break-words text-[14px] font-semibold text-[#1A2333]">
+          {email.subject}
+        </h3>
+      ) : null}
       <div className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#1A2333]">
         {email.body || "No message body"}
       </div>
