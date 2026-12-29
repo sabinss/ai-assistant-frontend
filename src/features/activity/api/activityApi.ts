@@ -232,6 +232,33 @@ export async function fetchActivityEmailById(
   return normalizeActivityEmailDetails(data)
 }
 
+export type ActivityEmailDetailPage = {
+  emails: ActivityEmailDetail[]
+  hasNextPage: boolean
+  totalRecords: number
+}
+
+/**
+ * GET `/activity/email/:companyId?page=&limit=` — one page of a company's emails.
+ */
+export async function fetchActivityEmailPageById(
+  companyId: string,
+  { page, limit }: { page: number; limit: number },
+  accessToken: string
+): Promise<ActivityEmailDetailPage> {
+  const { data } = await http.get(`/activity/email/${encodeURIComponent(companyId)}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    params: { page, limit },
+  })
+  const emails = normalizeActivityEmailDetails(data)
+  const pagination = normalizePagination(data)
+  return {
+    emails,
+    hasNextPage: pagination?.hasNextPage ?? false,
+    totalRecords: pagination?.totalRecords ?? emails.length,
+  }
+}
+
 function asTrimmedString(value: unknown): string {
   if (typeof value === "string") return value.trim()
   if (value == null) return ""
