@@ -672,7 +672,7 @@ export default function ActivityView() {
   }, [searchParams, conversations, emailConversations])
 
   return (
-    <div className="flex h-[min(100dvh,calc(100vh-80px))] min-h-0 w-full min-w-0 flex-col gap-4 overflow-hidden">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-4 overflow-hidden">
       {!showCustomerDetail && (
         <>
           <ActivityHeader />

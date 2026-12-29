@@ -89,9 +89,9 @@ export default function ConversationList({
           </p>
         ) : (
           <>
-            {conversations.map((conversation) => (
+            {conversations.map((conversation, index) => (
               <ConversationListItem
-                key={conversation.id}
+                key={`${conversation.id}::${index}`}
                 conversation={conversation}
                 isSelected={selectedId === conversation.id}
                 onSelect={onSelect}
