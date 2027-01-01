@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "smoke:staging": "SMOKE_BASE_URL=https://staging.mycowrkr.cloud playwright test",
+    "smoke:prod": "SMOKE_BASE_URL=https://mycowrkr.cloud playwright test"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.0.5",
@@ -67,6 +69,7 @@
     "zustand-persist": "^0.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^20",
     "@types/react": "^18",
